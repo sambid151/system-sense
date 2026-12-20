@@ -1,0 +1,20 @@
+import { scalingConcepts } from '../concepts/scaling';
+import { scalingNotes } from '../notes/scaling';
+import { loadBalancingLesson } from '../lessons/loadBalancing';
+import { cachingLesson } from '../lessons/caching';
+import { consistentHashingLesson } from '../lessons/consistentHashing';
+import { SupermarketIllustration } from '../../components/illustrations/SupermarketIllustration';
+import { LibraryDeskIllustration } from '../../components/illustrations/LibraryDeskIllustration';
+import { RoundTableIllustration } from '../../components/illustrations/RoundTableIllustration';
+import { statelessLesson } from '../lessons/core/stateless';
+import { invalidationLesson } from '../lessons/core/invalidation';
+import { BankCountersIllustration, MenuBoardIllustration } from '../../components/illustrations/reliabilityIllustrations';
+import { verticalLesson } from '../lessons/core/vertical';
+import { proxyLesson } from '../lessons/core/proxy';
+import { autoscalingLesson } from '../lessons/core/autoscaling';
+import { writePoliciesLesson } from '../lessons/core/writePolicies';
+import { ReceptionIllustration, SaleCountersIllustration, ShopNotebooksIllustration, TeaStallIllustration } from '../../components/illustrations/growthIllustrations';
+import { scalingTopics } from '../topics/scalingTopics';
+import { assembleModule } from './assemble';
+
+export default assembleModule(scalingConcepts, scalingNotes, { 'load-balancing': loadBalancingLesson, caching: cachingLesson, 'consistent-hashing': consistentHashingLesson, 'stateless-services': statelessLesson, 'cache-invalidation': invalidationLesson, 'vertical-vs-horizontal': verticalLesson, 'reverse-proxy': proxyLesson, autoscaling: autoscalingLesson, 'write-policies': writePoliciesLesson }, { 'load-balancing': SupermarketIllustration, caching: LibraryDeskIllustration, 'consistent-hashing': RoundTableIllustration, 'stateless-services': BankCountersIllustration, 'cache-invalidation': MenuBoardIllustration, 'vertical-vs-horizontal': TeaStallIllustration, 'reverse-proxy': ReceptionIllustration, autoscaling: SaleCountersIllustration, 'write-policies': ShopNotebooksIllustration }, scalingTopics);

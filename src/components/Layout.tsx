@@ -3,6 +3,7 @@ import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { Menu, Moon, Search, Sun, X } from 'lucide-react';
 import { useTheme } from '../store/theme';
 import { SearchDialog } from './SearchDialog';
+import { StorageNotice } from './StorageNotice';
 
 const NAV = [
   { to: '/', label: 'Home', end: true },
@@ -136,6 +137,7 @@ export function Layout() {
       </header>
 
       <main id="main" inert={searchOpen} tabIndex={-1} className="flex-1">
+        <StorageNotice />
         <Outlet />
       </main>
 

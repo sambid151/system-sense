@@ -27,10 +27,15 @@ function slot(): Storage | null {
   }
 }
 
-/** Returns false when the copy could not be written (storage full, blocked or unavailable). */
+/**
+ * Returns false when the copy could not be written: storage full, blocked or unavailable, or the slot holds a copy
+ * from a newer version of the app, which is never overwritten.
+ */
 export function saveBackup(reason: BackupReason, data: unknown, schemaVersion = PROGRESS_SCHEMA_VERSION, now = Date.now()): boolean {
   const ls = slot();
   if (!ls) return false;
+  const held = readBackup();
+  if (held && held.schemaVersion > PROGRESS_SCHEMA_VERSION) return false;
   try {
     const record: StoredBackup = { reason, savedAt: now, schemaVersion, data };
     ls.setItem(BACKUP_SLOT, JSON.stringify(record));

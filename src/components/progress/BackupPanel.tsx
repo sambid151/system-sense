@@ -49,6 +49,8 @@ export function BackupPanel() {
   const data = useProgress(useShallow((s): ProgressData => ({ read: s.read, solved: s.solved, quiz: s.quiz, bookmarks: s.bookmarks, lastVisit: s.lastVisit })));
   const replaceProgress = useProgress((s) => s.replaceProgress);
   const reset = useProgress((s) => s.reset);
+  // A record this version must not touch cannot be exported, replaced or reset from here.
+  const locked = useProgress((s) => s.storageStatus === 'newer' || s.storageStatus === 'blocked');
   const [pending, setPending] = useState<Pending | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
   const [confirmingReset, setConfirmingReset] = useState(false);
@@ -56,8 +58,9 @@ export function BackupPanel() {
   const fileInput = useRef<HTMLInputElement>(null);
   const previewRef = useRef<HTMLDivElement>(null);
 
-  // Re-read the safety copy (it lives in localStorage, not in the store) after anything that may have written it.
-  const backup = useMemo(() => readBackup(), [backupTick]);
+  // The safety copy lives in localStorage, not in the store: re-read it after anything here, or in another tab, may
+  // have written it.
+  const backup = useMemo(() => readBackup(), [backupTick, data]);
   const current = useMemo(() => digestProgress(data, CONCEPTS, SIM_IDS), [data]);
   const incoming = useMemo(() => (pending ? digestProgress(pending.data, CONCEPTS, SIM_IDS) : null), [pending]);
   const backupDigest = useMemo(() => (backup ? digestProgress(parseProgress(backup.data, 'lenient').data, CONCEPTS, SIM_IDS) : null), [backup]);
@@ -130,14 +133,10 @@ export function BackupPanel() {
   };
 
   const onReset = () => {
-    const { backedUp } = reset();
+    const result = reset();
     setConfirmingReset(false);
     setPending(null);
-    setNotice(
-      backedUp
-        ? { tone: 'ok', text: 'Progress reset. A safety copy was saved, so you can bring it back with "Restore safety copy" below.' }
-        : { tone: 'error', text: 'Progress was reset, but a safety copy could not be saved (browser storage may be full or blocked).' },
-    );
+    setNotice(result.ok ? { tone: 'ok', text: 'Progress reset. A safety copy was saved, so you can bring it back with "Restore safety copy" below.' } : { tone: 'error', text: result.error });
     setBackupTick((t) => t + 1);
   };
 
@@ -149,15 +148,19 @@ export function BackupPanel() {
       <p className="mt-1 text-sm text-muted">Your progress is saved only in this browser. Export it to keep a copy or move it to another device.</p>
 
       <div className="mt-4 flex flex-wrap gap-3">
-        <button type="button" onClick={onExport} disabled={current.empty} className={buttonClass}>
+        <button type="button" onClick={onExport} disabled={current.empty || locked} className={buttonClass}>
           <Download className="size-4" aria-hidden /> Export progress
         </button>
-        <button type="button" onClick={() => fileInput.current?.click()} className={buttonClass}>
+        <button type="button" onClick={() => fileInput.current?.click()} disabled={locked} className={buttonClass}>
           <Upload className="size-4" aria-hidden /> Import progress…
         </button>
         <input ref={fileInput} type="file" accept=".json,application/json" onChange={onFile} className="hidden" aria-label="Choose a progress backup file" tabIndex={-1} />
       </div>
-      {current.empty && <p className="mt-2 text-xs text-muted">There is nothing to export yet.</p>}
+      {locked ? (
+        <p className="mt-2 text-sm text-muted">Export, import and reset are off while your saved progress cannot be used by this version. See the message at the top of the page.</p>
+      ) : (
+        current.empty && <p className="mt-2 text-xs text-muted">There is nothing to export yet.</p>
+      )}
 
       <div role="status" className={notice?.tone === 'ok' ? 'mt-4' : undefined}>
         {notice?.tone === 'ok' && <p className="rounded-xl border border-accent/30 bg-accent-soft p-3 text-sm text-ink">{notice.text}</p>}
@@ -219,7 +222,7 @@ export function BackupPanel() {
         </div>
       )}
 
-      {backup && backupDigest && !pending && (
+      {backup && backupDigest && !pending && !locked && (
         <div className="mt-5 border-t border-line pt-4">
           <h3 className="text-sm font-semibold text-ink">Safety copy</h3>
           <p className="mt-1 text-sm text-muted">
@@ -231,7 +234,7 @@ export function BackupPanel() {
         </div>
       )}
 
-      <div className="mt-5 border-t border-line pt-4">
+      <div className="mt-5 border-t border-line pt-4" hidden={locked}>
         {confirmingReset ? (
           <div className="flex flex-wrap items-center gap-3">
             <p className="text-sm text-ink">This clears all saved progress in this browser. A safety copy is kept so you can restore it.</p>

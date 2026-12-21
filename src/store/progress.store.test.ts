@@ -125,12 +125,14 @@ describe('loading current and unusual stored data', () => {
     expect(dataOnly(useProgress.getState())).toEqual(emptyProgress());
   });
 
-  it('keeps a copy of data from a newer build before reading what it can', async () => {
-    mem.setItem(KEY, envelope({ ...V2_FULL, futureThing: { x: 1 } }, 3));
+  it('shows what it can of data from a newer build and leaves the record untouched', async () => {
+    const newer = envelope({ ...V2_FULL, futureThing: { x: 1 } }, 3);
+    mem.setItem(KEY, newer);
     const useProgress = await load();
     expect(dataOnly(useProgress.getState())).toEqual(V2_FULL);
-    expect(stored(BACKUP_SLOT).schemaVersion).toBe(3);
-    expect(stored(BACKUP_SLOT).data.futureThing).toEqual({ x: 1 });
+    expect(useProgress.getState().storageStatus).toBe('newer');
+    expect(mem.getItem(KEY)).toBe(newer);
+    expect(mem.getItem(BACKUP_SLOT)).toBeNull();
   });
 
   it('starts empty and does not throw when storage is unavailable', async () => {
@@ -186,7 +188,7 @@ describe('actions', () => {
   it('reset saves a safety copy first', async () => {
     mem.setItem(KEY, envelope(V2_FULL, 2));
     const useProgress = await load();
-    expect(useProgress.getState().reset()).toEqual({ backedUp: true });
+    expect(useProgress.getState().reset()).toEqual({ ok: true });
     expect(dataOnly(useProgress.getState())).toEqual(emptyProgress());
     expect(stored(BACKUP_SLOT)).toMatchObject({ reason: 'reset', data: V2_FULL });
   });

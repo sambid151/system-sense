@@ -8,9 +8,9 @@ reference for the stored shape, how older data is migrated, and how backup and r
 
 | Key | Holds | Written by |
 | --- | --- | --- |
-| `systemsense:progress` | The live record: `{ "state": <ProgressData>, "version": 2 }` (zustand `persist` envelope) | `progress.ts` |
+| `systemsense:progress` | The live record: `{ "state": <ProgressData>, "version": 2 }` | `progressStorage.ts` |
 | `systemsense:progress:backup` | One automatic safety copy: `{ reason, savedAt, schemaVersion, data }` | `backupStorage.ts` |
-| `systemsense:progress:corrupt` | Raw text of a stored record that could not be read, parked instead of overwritten | `progress.ts` |
+| `systemsense:progress:corrupt` | Raw text of a record that could not be read, parked instead of overwritten. A second, different one goes to `…:corrupt:<time>` | `progressStorage.ts` |
 | `systemsense:theme` | Theme preference. Separate from progress and never touched by migration, import or reset | `theme.ts` |
 
 ## Schema
@@ -61,15 +61,52 @@ There is no separate "upgrade step": every version is read by the same tolerant 
   entries to be dropped, and the function never throws.
 - It is repeatable: migrating already-migrated data returns the same result.
 
-`progress.ts` wires this in two places, because zustand only calls `migrate` when the stored version differs:
+`progressStorage.ts` validates on **every** read, so even current-version data is never trusted. Before anything is
+rewritten in a new shape or any entry is left out, the untouched stored data is copied to the safety slot (reason
+`migration`). If that copy fails, the record is not rewritten. An unreadable stored string, or JSON that is not a
+`{ state, version }` record, is parked under `systemsense:progress:corrupt` and the app starts empty; if it cannot be
+parked, it is left in place and nothing is written.
 
-- `migrate` runs for any other stored version (1, or a newer one).
-- `merge` runs on **every** load, so even current-version data is validated and never trusted.
+## A record from a newer version
 
-Before anything is rewritten or any entry is left out, the untouched stored data is copied to the safety slot
-(reason `migration`). Data from a newer build (version above 2) is read for the fields this build knows, and the
-original is kept in the safety slot first. An unreadable stored string, or valid JSON that is not a
-`{ state, version }` record, is parked under `systemsense:progress:corrupt` and the app starts empty.
+A record whose `version` is above 2 is **never written**, by any action, including by a tab that was
+already open when it appeared.
+
+- The fields this build knows are shown. Changes made in the tab stay in memory only.
+- A warning on every page says so, offers Reload, and offers "Download saved record" (the stored text, unchanged).
+- Export, import, restore and reset are off.
+- A safety copy saved by a newer version is never overwritten, even after going back to an older build. Reset, import
+  and restore are refused while it is there.
+
+A newer build **must raise the version number** whenever it changes the shape: unknown fields in a version 2 record
+are not detected, and are lost on the next write.
+
+## Several tabs
+
+A tab never writes its own memory over the record. Each action reads the record as stored now, applies only its own
+change, and writes only if something changed. Tabs follow each other through the `storage` event (and `pageshow`);
+following never writes, so tabs cannot loop.
+
+| Change | When tabs disagree |
+| --- | --- |
+| Read, lab solved | Kept from either tab; the earlier time wins |
+| Quiz | The better score wins |
+| Bookmark | What the learner asked for in that tab (add or remove), applied to the stored record |
+| Resume position | The last one written |
+| Reset, import, restore | Replace the whole record. Other tabs' later actions apply on top, so reset records do not return |
+
+**Writes at the same instant.** localStorage has no transactions. If two tabs write within a few milliseconds, neither
+may see the other. The tab whose write landed on top notices (the other started from the same record) and merges the
+two (`mergeProgress.ts`); an empty record (a reset) wins. This is not a guarantee: in Chrome, with two tabs, about 1%
+of deliberately simultaneous clicks were still lost, and many more with three or four tabs firing together. None were
+lost with actions 10 ms or more apart. Web Locks do not help, because each tab reads a cached copy of localStorage.
+A guarantee would need IndexedDB, which is a storage migration and has not been done.
+
+## Writes that fail
+
+The change stays on screen, a warning says it is unsaved, and it is applied again with the next successful write. It
+is dropped if progress is reset in another tab. If the browser denies storage altogether, the app works in memory and
+says so.
 
 ## Export and import
 
@@ -102,8 +139,8 @@ Nothing changes until the learner confirms.
 ## Safety copy
 
 `replaceProgress` (import and restore) and `reset` first copy the current progress to
-`systemsense:progress:backup`. If that copy cannot be written, an import or restore changes nothing. After
-the replacement the write is verified, and if the browser refused it the previous progress is put back.
+`systemsense:progress:backup`. If that copy cannot be written, **nothing is changed or deleted**. The same applies if
+the new record cannot be written.
 A copy is not written when there is nothing to protect, so an empty reset or import never overwrites an earlier
 useful copy. The Progress page offers "Restore safety copy", which is itself undoable because restoring saves
 the state it replaces.
@@ -115,5 +152,6 @@ Only one copy is kept (the most recent that held progress).
 1. Bump `PROGRESS_SCHEMA_VERSION` and extend `ProgressData` and `parseProgress` (lenient and strict).
 2. Add a fixture of real v2 data to `progressFixtures.ts` and tests that it migrates unchanged.
 3. Decide whether `BACKUP_FORMAT_VERSION` must change (only if the wrapper changes).
-4. Run `npm test`: `progressData.test.ts`, `progress.store.test.ts` and `backup.test.ts` cover migration, reloads,
-   damaged data, failed writes and import validation.
+4. Run `npm test`: `progressData.test.ts`, `progress.store.test.ts`, `progress.sync.test.ts`, `mergeProgress.test.ts`
+   and `backup.test.ts` cover migration, reloads, several tabs, newer and damaged data, failed writes and imports.
+5. Extend `mergeProgress` for any new field.

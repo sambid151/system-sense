@@ -1,13 +1,16 @@
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { usePageTitle } from '../lib/pageTitle';
-import { BookOpen, Bookmark, CheckCircle2, Circle, FlaskConical, ListChecks, Trophy } from 'lucide-react';
+import { ChevronDown } from 'lucide-react';
 import { MODULES } from '../data/modules';
-import { CONCEPTS, CONCEPT_BY_SLUG } from '../data/catalog';
+import { CONCEPTS, CONCEPT_BY_SLUG, conceptsForModule } from '../data/catalog';
 import { SCENARIOS } from '../lib/buildModel';
 import { lessonPath } from '../lib/lessonPath';
 import { Card, ProgressRing, Skeleton } from '../components/ui';
 import { ACTIVITY_LABEL, ContinueCard, RecommendationList } from '../components/progress/NextSteps';
+import { LessonMeter, meterSummary } from '../components/learning/LessonMeter';
+import { LessonRow } from '../components/learning/LessonRow';
+import { statusOf } from '../store/curriculum';
 import { continueLearning, formatWhen, moduleProgress, quizStats, recentActivity, recommendations, revisionTopics } from '../store/learning';
 import { useLearning, resolveLab } from '../store/useLearning';
 import { useOverallProgress } from '../store/useOverallProgress';
@@ -17,9 +20,10 @@ const BackupPanel = lazy(() => import('../components/progress/BackupPanel').then
 
 export function ProgressPage() {
   usePageTitle('Progress');
+  const [opened, setOpened] = useState<Record<string, boolean>>({});
   const overall = useOverallProgress();
   const state = useLearning();
-  const { solved, quiz, bookmarks } = state;
+  const { solved, bookmarks } = state;
 
   const target = continueLearning(state, CONCEPTS);
   const steps = recommendations(state, CONCEPTS, { limit: 4, exclude: [target.concept.slug] });
@@ -32,38 +36,40 @@ export function ProgressPage() {
   const buildsSolved = SCENARIOS.filter((s) => solved[`build:${s.id}`]).length;
 
   const stats = [
-    { icon: BookOpen, label: 'Lessons read', value: overall.readCount, total: overall.total, note: undefined as string | undefined },
-    { icon: FlaskConical, label: 'Labs solved', value: overall.solvedCount, total: overall.labTotal, note: undefined },
-    { icon: ListChecks, label: 'Perfect quizzes', value: quizzes.perfect, total: quizzes.total, note: quizzes.attempted ? `${quizzes.attempted} taken · ${quizzes.averagePercent}% average best score` : 'None taken yet' },
-    { icon: Trophy, label: 'Build scenarios', value: buildsSolved, total: SCENARIOS.length, note: undefined },
+    { label: 'Lessons mastered', value: overall.masteredCount, total: overall.total, note: 'Completed with full marks' },
+    { label: 'Lessons read', value: overall.readCount, total: overall.total, note: 'Marked as read or read to the end' },
+    { label: 'Labs solved', value: overall.solvedCount, total: overall.labTotal, note: 'Lab goals you have met' },
+    { label: 'Quizzes taken', value: quizzes.attempted, total: quizzes.total, note: quizzes.attempted ? `${quizzes.perfect} at full marks, ${quizzes.averagePercent}% average best score` : 'None taken yet' },
+    { label: 'Build scenarios', value: buildsSolved, total: SCENARIOS.length, note: 'Counted when all three goals are met' },
   ];
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6">
-      <header className="mb-8 flex flex-wrap items-center gap-6">
+    <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6">
+      <header className="mb-6 flex flex-wrap items-center gap-x-6 gap-y-4">
         <ProgressRing value={overall.fraction} size={84} />
-        <div className="min-w-0 flex-1">
-          <p className="text-xs font-semibold tracking-widest text-primary uppercase">Your progress</p>
-          <h1 className="text-3xl font-bold tracking-tight text-ink">{overall.done} of {overall.total} concepts completed</h1>
-          <p className="text-muted">A concept is completed when you have read it, solved its lab (where it has one) and taken its quiz. You have mastered {overall.masteredCount}: completed with full marks.</p>
+        <div className="min-w-0 flex-1 basis-64">
+          <h1 className="text-title text-ink">{overall.done} of {overall.total} lessons completed</h1>
+          <p className="mt-1 text-muted">A lesson is completed when you have read it, solved its lab (where it has one) and taken its quiz. You have mastered {overall.masteredCount}: completed with full marks.</p>
         </div>
       </header>
 
-      <div className="mb-10 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        {stats.map((s) => (
-          <Card key={s.label} className="p-5">
-            <s.icon className="size-5 text-primary" aria-hidden />
-            <p className="mt-3 font-mono text-3xl font-bold text-ink">
-              {s.value}
-              <span className="text-base text-muted">/{s.total}</span>
-            </p>
-            <p className="text-sm text-muted">{s.label}</p>
-            {s.note && <p className="mt-1 text-xs text-muted">{s.note}</p>}
-          </Card>
+      <dl className="mb-6 grid grid-cols-2 gap-x-6 gap-y-4 rounded-panel border border-line bg-surface p-4 shadow-card sm:grid-cols-3 sm:p-5 lg:grid-cols-5">
+        {stats.map((x) => (
+          <div key={x.label}>
+            <dt className="text-sm text-muted">{x.label}</dt>
+            <dd>
+              <span className="text-title text-ink">{x.value}</span>
+              <span className="text-sm text-muted"> of {x.total}</span>
+              <span aria-hidden className="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-surface-2">
+                <span className="block h-full bg-accent-fill" style={{ width: `${x.total ? (x.value / x.total) * 100 : 0}%` }} />
+              </span>
+              <span className="mt-1 block text-meta text-muted">{x.note}</span>
+            </dd>
+          </div>
         ))}
-      </div>
+      </dl>
 
-      <section aria-labelledby="next-heading" className="mb-10 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+      <section aria-labelledby="next-heading" className="mb-10 grid items-start gap-4 md:grid-cols-2 lg:grid-cols-3">
         <h2 id="next-heading" className="sr-only">What to do next</h2>
         <ContinueCard target={target} />
         <Card className="p-5">
@@ -80,9 +86,9 @@ export function ProgressPage() {
             <ul className="mt-3 space-y-2">
               {revise.map((t) => (
                 <li key={t.concept.slug}>
-                  <Link to={lessonPath(t.concept, 'quiz')} className="flex min-h-11 items-center justify-between gap-3 rounded-lg border border-line px-3 py-1.5 text-sm hover:border-primary">
+                  <Link to={lessonPath(t.concept, 'quiz')} className="flex min-h-11 items-center justify-between gap-3 rounded-control border border-line px-3 py-1.5 text-sm hover:border-primary">
                     <span className="font-medium text-ink">{t.concept.title}</span>
-                    <span className="shrink-0 font-mono text-xs text-muted">{t.correct}/{t.total}</span>
+                    <span className="shrink-0 font-mono text-meta text-muted">{t.correct}/{t.total}</span>
                   </Link>
                 </li>
               ))}
@@ -93,54 +99,20 @@ export function ProgressPage() {
         </Card>
       </section>
 
-      <section aria-labelledby="modules-heading" className="mb-10">
-        <h2 id="modules-heading" className="mb-3 font-semibold text-ink">Progress by module</h2>
-        <Card className="divide-y divide-line">
-          {MODULES.map((m, i) => {
-            const p = modules[i];
-            const reading = p.readCount - p.done;
-            return (
-              <div key={m.slug} className="px-5 py-3">
-                <div className="flex items-baseline justify-between gap-3">
-                  <Link to={`/learn/${m.slug}`} className="inline-flex min-h-8 items-center font-medium text-ink hover:text-primary">{m.number}. {m.title}</Link>
-                  <span className="shrink-0 font-mono text-sm text-ink">{p.done}/{p.total}<span className="sr-only"> concepts complete</span></span>
-                </div>
-                <div
-                  role="progressbar"
-                  aria-label={`${m.title}: ${p.done} of ${p.total} concepts complete${reading > 0 ? `, ${reading} more started` : ''}`}
-                  aria-valuemin={0}
-                  aria-valuemax={p.total}
-                  aria-valuenow={p.done}
-                  className="mt-1.5 flex h-2.5 overflow-hidden rounded-full bg-surface-2"
-                >
-                  <div className="bg-accent-fill" style={{ width: `${(p.done / p.total) * 100}%` }} />
-                  <div className="bg-primary-fill/50" style={{ width: `${(reading / p.total) * 100}%` }} />
-                </div>
-                <p className="mt-1 text-xs text-muted">Read {p.readCount}/{p.total} · Labs {p.solvedCount}/{p.labTotal} · Perfect quizzes {p.quizCount}/{p.total}</p>
-              </div>
-            );
-          })}
-        </Card>
-        <p className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted">
-          <span className="inline-flex items-center gap-1.5"><span className="size-2.5 rounded-full bg-accent-fill" aria-hidden /> Complete</span>
-          <span className="inline-flex items-center gap-1.5"><span className="size-2.5 rounded-full bg-primary-fill/50" aria-hidden /> Started, not complete</span>
-        </p>
-      </section>
-
-      <div className="mb-10 grid gap-4 lg:grid-cols-2">
+      <div className="mb-10 grid items-start gap-4 lg:grid-cols-2">
         <Card className="p-5">
-          <h2 className="font-semibold text-ink">Recent activity</h2>
+          <h2 className="text-heading text-ink">Recent activity</h2>
           {activity.length === 0 ? (
             <p className="mt-1 text-sm text-muted">Nothing yet. <Link to={lessonPath(target.concept)} className="font-medium text-primary hover:underline">Open {target.concept.title}</Link> to begin.</p>
           ) : (
-            <ul className="mt-3 divide-y divide-line">
+            <ul className="mt-2 divide-y divide-line">
               {activity.map((a) => (
                 <li key={a.id} className="flex items-baseline justify-between gap-3 py-2 text-sm">
                   <span className="min-w-0">
-                    <span className="text-xs text-muted">{ACTIVITY_LABEL[a.kind]} · </span>
+                    <span className="block text-meta text-muted">{ACTIVITY_LABEL[a.kind]}</span>
                     <Link to={a.to} className="inline-flex min-h-8 items-center font-medium text-ink hover:text-primary">{a.title}</Link>
                   </span>
-                  <time dateTime={new Date(a.at).toISOString()} title={new Date(a.at).toLocaleString()} className="shrink-0 text-xs text-muted">{formatWhen(a.at)}</time>
+                  <time dateTime={new Date(a.at).toISOString()} title={new Date(a.at).toLocaleString()} className="shrink-0 text-meta text-muted">{formatWhen(a.at)}</time>
                 </li>
               ))}
             </ul>
@@ -148,14 +120,14 @@ export function ProgressPage() {
         </Card>
 
         <Card className="p-5">
-          <h2 className="flex items-center gap-2 font-semibold text-ink"><Bookmark className="size-4 text-primary" aria-hidden /> Bookmarked concepts</h2>
+          <h2 className="text-heading text-ink">Bookmarks</h2>
           {bookmarked.length === 0 ? (
             <p className="mt-1 text-sm text-muted">Nothing yet. Use the Bookmark button on any lesson to save it for revision.</p>
           ) : (
             <ul className="mt-3 flex flex-wrap gap-2">
               {bookmarked.map((c) => (
                 <li key={c.slug}>
-                  <Link to={lessonPath(c)} className="inline-flex min-h-8 items-center rounded-lg border border-line px-3 py-1.5 text-sm font-medium text-ink hover:border-primary hover:text-primary">{c.title}</Link>
+                  <Link to={lessonPath(c)} className="inline-flex min-h-9 items-center rounded-control border border-line px-3 py-1.5 text-sm font-medium text-ink hover:border-primary hover:text-primary">{c.title}</Link>
                 </li>
               ))}
             </ul>
@@ -163,37 +135,40 @@ export function ProgressPage() {
         </Card>
       </div>
 
-      <h2 className="mb-3 font-semibold text-ink">Every concept</h2>
-      <div className="space-y-6">
-        {MODULES.map((m) => {
-          const rows = overall.statuses.filter((s) => s.concept.moduleSlug === m.slug);
-          return (
-            <Card key={m.slug} className="overflow-hidden">
-              <div className="flex items-center justify-between border-b border-line bg-surface-2 px-5 py-3">
-                <h3 className="font-semibold text-ink">{m.number}. {m.title}</h3>
-                <span className="text-xs text-muted">{rows.filter((r) => r.done).length}/{rows.length} done</span>
-              </div>
-              <table className="w-full text-sm">
-                <thead className="sr-only">
-                  <tr><th>Concept</th><th>Read</th><th>Lab</th><th>Quiz</th></tr>
-                </thead>
-                <tbody>
-                  {rows.map((r) => (
-                    <tr key={r.concept.slug} className="border-t border-line first:border-t-0">
-                      <td className="px-5 py-3">
-                        <Link to={lessonPath(r.concept)} className="inline-flex min-h-8 items-center font-medium text-ink hover:text-primary">{r.concept.title}</Link>
-                      </td>
-                      <Cell ok={r.read} label="Read" />
-                      <Cell ok={r.solved} label={r.hasSim ? 'Lab' : 'No lab'} />
-                      <Cell ok={r.quizAttempted} label={quiz[r.concept.slug] ? `${quiz[r.concept.slug].correct}/${quiz[r.concept.slug].total}` : 'Quiz'} />
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </Card>
-          );
-        })}
-      </div>
+      <section aria-labelledby="modules-heading">
+        <div className="flex flex-wrap items-center justify-between gap-x-4">
+          <h2 id="modules-heading" className="text-heading text-ink">Progress by module</h2>
+          <Link to="/curriculum" className="inline-flex min-h-8 items-center text-sm font-semibold text-primary hover:underline">Full curriculum</Link>
+        </div>
+        <p className="mb-3 text-meta text-muted">One segment per lesson: green is completed, half purple is in progress. Open a module to see each lesson.</p>
+        <ul className="space-y-3">
+          {MODULES.map((m, i) => {
+            const p = modules[i];
+            const lessons = conceptsForModule(m.slug);
+            const statuses = lessons.map((c) => statusOf(state, c));
+            // The module being studied starts open.
+            const open = opened[m.slug] ?? (started && target.concept.moduleSlug === m.slug);
+            return (
+              <li key={m.slug} className="overflow-hidden rounded-panel border border-line bg-surface">
+                <h3>
+                  <button type="button" aria-expanded={open} aria-controls={`progress-${m.slug}`} onClick={() => setOpened((o) => ({ ...o, [m.slug]: !open }))} className="flex w-full items-start gap-3 px-4 py-3 text-left hover:bg-surface-2">
+                    <span className="min-w-0 flex-1">
+                      <span className="block font-semibold text-ink">{m.number}. {m.title}</span>
+                      <LessonMeter statuses={statuses} className="mt-1.5" />
+                      <span className="mt-1 block text-meta text-muted">{meterSummary(statuses).text}</span>
+                      <span className="block text-meta text-muted">Read {p.readCount}/{p.total}, labs solved {p.solvedCount}/{p.labTotal}, quizzes at full marks {p.quizCount}/{p.total}</span>
+                    </span>
+                    <ChevronDown className={`mt-1 size-5 shrink-0 text-muted transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden />
+                  </button>
+                </h3>
+                <ul id={`progress-${m.slug}`} hidden={!open} className="divide-y divide-line border-t border-line">
+                  {open && lessons.map((c) => <LessonRow key={c.slug} concept={c} state={state} />)}
+                </ul>
+              </li>
+            );
+          })}
+        </ul>
+      </section>
 
       <div className="mt-10">
         <Suspense
@@ -208,15 +183,5 @@ export function ProgressPage() {
         </Suspense>
       </div>
     </div>
-  );
-}
-
-function Cell({ ok, label }: { ok: boolean; label: string }) {
-  return (
-    <td className="w-24 px-3 py-3">
-      <span className={`inline-flex items-center gap-1 text-xs font-medium ${ok ? 'text-accent-strong' : 'text-muted'}`}>
-        {ok ? <CheckCircle2 className="size-4" aria-hidden /> : <Circle className="size-4" aria-hidden />} {label}
-      </span>
-    </td>
   );
 }

@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import type { SimProps } from '../types';
 import { createRng } from '../lib/random';
-import { ActionButton, Outcome, Segmented, SimShell, Slider, Toggle, useChallenge, useTicker } from './kit';
+import { ActionButton, AxisLabels, Outcome, Segmented, SimShell, Slider, Toggle, useChallenge, useTicker } from './kit';
 
 /* ---------------------------------------------------------------- Rate limiting */
 
@@ -95,30 +95,31 @@ export function RateLimiterSim({ onSolve }: SimProps) {
       ]}
       hint="The burst is two groups of 10 requests at 0.90–0.99 s and 1.00–1.09 s, either side of the fixed window's boundary at 1 s."
     >
-      <svg viewBox="0 0 600 110" className="w-full rounded-xl bg-surface-2" role="img" aria-label="Request timeline">
+      {/* The chart stretches to its box. Non-scaling round-capped lines keep each request a true dot at any width. */}
+      <svg viewBox="0 0 600 100" preserveAspectRatio="none" className="h-28 w-full rounded-xl bg-surface-2" role="img" aria-label="Request timeline">
         {[0, 1, 2, 3, 4].map((s) => (
-          <g key={s}>
-            <line x1={20 + s * 140} x2={20 + s * 140} y1={10} y2={95} stroke="var(--border)" />
-            <text x={20 + s * 140} y={107} textAnchor="middle" className="fill-[var(--muted)] text-xs">{s}s</text>
-          </g>
+          <line key={s} x1={20 + s * 140} x2={20 + s * 140} y1={10} y2={95} stroke="var(--border)" vectorEffect="non-scaling-stroke" />
         ))}
         {LIMITER_TRAFFIC.map((r, i) => {
           const burstRow = r.steady ? 0 : (i % 5) * 9;
           return (
-            <circle
+            <line
               key={i}
-              cx={20 + r.t * 140}
-              cy={r.steady ? 30 : 55 + burstRow}
-              r={4}
-              fill={admitted[i] ? 'var(--accent)' : 'var(--danger)'}
+              x1={20 + r.t * 140}
+              x2={20 + r.t * 140}
+              y1={r.steady ? 28 : 52 + burstRow}
+              y2={r.steady ? 28 : 52 + burstRow}
+              stroke={admitted[i] ? 'var(--accent)' : 'var(--danger)'}
+              strokeWidth={8}
+              strokeLinecap="round"
+              vectorEffect="non-scaling-stroke"
               opacity={0.9}
             />
           );
         })}
-        <text x={590} y={33} textAnchor="end" className="fill-[var(--muted)] text-xs">steady</text>
-        <text x={590} y={70} textAnchor="end" className="fill-[var(--muted)] text-xs">burst</text>
       </svg>
-      <p className="mt-1 text-xs text-muted">Green: allowed. Red: rejected.</p>
+      <AxisLabels labels={[0, 1, 2, 3, 4].map((s) => ({ at: (20 + s * 140) / 600, text: `${s}s` }))} />
+      <p className="mt-1 text-xs text-muted">Top row: steady traffic. Rows below: the burst. Green: allowed. Red: rejected.</p>
       <Outcome>
         {worst > 12
           ? algo === 'fixed-window'

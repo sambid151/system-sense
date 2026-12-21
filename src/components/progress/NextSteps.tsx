@@ -36,7 +36,7 @@ export function ContinueCard({ target }: { target: ContinueTarget<LessonRef> }) 
   const d = describeContinue(target);
   return (
     <Card className="flex h-full flex-col p-5">
-      <p className="text-xs font-semibold tracking-widest text-primary uppercase">{target.kind === 'start' ? 'Start here' : target.kind === 'complete' ? 'All done' : 'Continue learning'}</p>
+      <p className="text-meta font-semibold text-primary">{target.kind === 'start' ? 'Start here' : target.kind === 'complete' ? 'All done' : 'Continue learning'}</p>
       <h3 className="mt-2 text-xl font-bold text-ink">{d.heading}</h3>
       <p className="mt-1 text-sm text-muted">{d.detail}</p>
       {target.kind !== 'complete' && target.concept.summary && <p className="mt-3 text-sm text-ink">{target.concept.summary}</p>}
@@ -44,7 +44,7 @@ export function ContinueCard({ target }: { target: ContinueTarget<LessonRef> }) 
         <p className="mt-2 text-xs text-muted">{[target.concept.level, target.concept.minutes ? `${target.concept.minutes} min` : null].filter(Boolean).join(' · ')}</p>
       )}
       <div className="mt-auto pt-4">
-        <Link to={d.to} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary-fill px-4 text-sm font-semibold text-on-primary transition hover:bg-primary-fill-hover">
+        <Link to={d.to} className="inline-flex min-h-11 items-center gap-2 rounded-control bg-primary-fill px-4 text-sm font-semibold text-on-primary transition hover:bg-primary-fill-hover">
           {d.action} <ArrowRight className="size-4" aria-hidden />
         </Link>
       </div>

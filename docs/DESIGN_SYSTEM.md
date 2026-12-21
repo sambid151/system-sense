@@ -1,4 +1,4 @@
-# Design system (Phase 5, slice 5A)
+# Design system (Phase 5)
 
 Colour tokens are unchanged (see `src/styles/index.css`). This slice adds shape, type and diagram rules.
 
@@ -18,8 +18,8 @@ Tailwind's `xl` and `2xl` radii are pointed at the same two values, so existing 
 
 `text-display` (40/1.05, 800) page hero · `text-title` (28/1.15, 700) page heading · `text-heading` (20/1.3, 700)
 section heading · `text-lead` (18/1.6) intro line · `text-body` (17/1.7) lesson prose · `text-meta` (13/1.4) captions
-and badges. The project floor for rendered text is 12 px. Existing `text-sm` / `text-xs` stay for interface text;
-pages move to the named sizes as they are reworked in slices 5B and 5C.
+and badges. The project floor for rendered text is 12 px. Existing `text-sm` / `text-xs` stay for interface text.
+No uppercase eyebrow labels. Lesson prose is 15 px on phones and `text-body` from `sm`, so phone lessons do not grow.
 
 ## Learning pages (slice 5B)
 
@@ -42,10 +42,28 @@ pages move to the named sizes as they are reworked in slices 5B and 5C.
   The layout tests check every concept picture for overlaps, cut-off captions, and labels covering boxes.
 * Arrow labels sit at the middle of the arrow; when a short arrow leaves no room they slide along it, then beside it
   (`placeEdgeLabels`).
-* Analogy illustrations (`illustrations/kit.tsx`, `SupermarketIllustration.tsx`) use the same idea with an 820 px minimum
-  on their 800-unit canvas. They have no Expand button yet.
+* Analogy illustrations all use `IllustrationFrame` (`illustrations/kit.tsx`): the same idea with an 820 px minimum on
+  their 800-unit canvas, an Expand button that opens `DiagramViewer`, and the Everyday/System label switch in both.
+* Names on the small Home drawings are HTML placed over the SVG (`Labelled` in `homeIllustrations.tsx`), so they stay
+  13 px however small the drawing is. Below `lg` the module cards put the drawing beside the text to keep it large.
+* Lab charts stretch to their box (`preserveAspectRatio="none"` with `vectorEffect="non-scaling-stroke"`). Axis names
+  are HTML (`AxisLabels` in `sims/kit.tsx`); other meanings are written in the caption, not on the chart.
+* The load balancer drawing has a narrow layout: it measures its box (`useElementWidth`) and redraws at that width.
 * `DiagramViewer` is the full-screen viewer, built on the native `<dialog>` element. Native: inert page behind it,
   Escape, top layer. Added: Tab wrap, scroll lock, focus return to the opener, zoom (Fit, 100%, 150%, 200%, 300%;
   keys `+`, `-`, `0`), mouse drag to pan, and a text version of the diagram. Fit is only offered when the viewer is at
   least `SCENE_MIN_WIDTH` wide. It loads on demand (its own chunk).
 * Lab pages draw the two pictures one above the other, because side by side each would be about 600 px wide.
+
+## Lessons, labs and tools (slice 5C)
+
+* Lessons: a reading column of at most 56rem (wide enough for scene diagrams), sections divided by a rule, and "Go to
+  the lab" / "Go to the quiz" buttons under the title.
+* Comparison tables (`Table` in `lesson/parts.tsx`) are stacked blocks below `sm`, so they never scroll sideways.
+* Lab pages put the simulation first. The analogy, its mapping and both pictures follow it (pictures closed by
+  default), with a "See the analogy" button in the header.
+* Build a system: goals sit above the controls, say "Met" or "Not met" in words, and stick below the header on narrow
+  screens at least 640 px tall. Controls are grouped (Traffic in, Data, Writes); scenarios are a radio group.
+* Progress reuses `LessonMeter` and `LessonRow`, with one disclosure per module (the current one open).
+* Search groups results by type (Lessons, Labs, Glossary) and names each result's module. Ranking is in
+  `lib/search.ts`.

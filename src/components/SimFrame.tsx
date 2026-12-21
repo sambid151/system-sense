@@ -29,7 +29,8 @@ class SimErrorBoundary extends Component<{ children: ReactNode }, { error: Error
 
 export function SimSkeleton() {
   return (
-    <div className="space-y-3 rounded-2xl border border-line p-4" aria-busy="true" aria-label="Loading simulation">
+    // As tall as the shortest labs, so what follows does not jump when the lab arrives.
+    <div className="min-h-[38rem] space-y-3 rounded-2xl border border-line p-4" aria-busy="true" aria-label="Loading simulation">
       <Skeleton className="h-10 w-full" />
       <div className="grid gap-3 lg:grid-cols-[280px_1fr]">
         <Skeleton className="h-48" />

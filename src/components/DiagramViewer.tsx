@@ -14,6 +14,7 @@ export function DiagramViewer({
   title,
   caption,
   textVersion,
+  aside,
   returnFocusTo,
   onClose,
   children,
@@ -22,6 +23,8 @@ export function DiagramViewer({
   caption?: string;
   /** Shown under the diagram in a "Text version" disclosure. */
   textVersion?: ReactNode;
+  /** Extra controls for this diagram, shown beside it above the caption. */
+  aside?: ReactNode;
   /** The control that opened the viewer; it gets focus back when the viewer closes. */
   returnFocusTo?: HTMLElement | null;
   onClose: () => void;
@@ -175,8 +178,9 @@ export function DiagramViewer({
               {children(zoomWidth(level))}
             </div>
           </div>
-          {(caption || textVersion) && (
+          {(caption || textVersion || aside) && (
             <div className="max-h-[40%] shrink-0 overflow-auto border-t border-line px-4 py-3 text-sm text-muted lg:max-h-none lg:w-80 lg:border-t-0 lg:border-l">
+              {aside && <div className="mb-2">{aside}</div>}
               {caption && <p>{caption}</p>}
               {textVersion && (
                 <details className="mt-2">

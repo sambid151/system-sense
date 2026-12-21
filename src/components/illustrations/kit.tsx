@@ -1,32 +1,69 @@
-import { useState, type ReactNode } from 'react';
+import { lazy, Suspense, useRef, useState, type ReactNode } from 'react';
+import { Maximize2 } from 'lucide-react';
 import { ScrollableDiagram } from '../ScrollableDiagram';
 
 /** Shared frame and figures for the lesson illustrations. Canvas is 800 wide. */
 
 export type Label = (everyday: string, system: string) => string;
 
-export function IllustrationFrame({ label, caption, height = 460, children }: { label: string; caption: string; height?: number; children: (t: Label) => ReactNode }) {
-  const [technical, setTechnical] = useState(false);
-  const t: Label = (everyday, system) => (technical ? system : everyday);
+// The full-screen viewer is loaded on demand: most readers never open it.
+const loadViewer = () => import('../DiagramViewer');
+const DiagramViewer = lazy(() => loadViewer().then((m) => ({ default: m.DiagramViewer })));
+const preload = () => void loadViewer();
+
+function LabelToggle({ technical, onChange }: { technical: boolean; onChange: (technical: boolean) => void }) {
   return (
-    <figure className="overflow-hidden rounded-2xl border border-line bg-surface">
-      <div className="flex justify-end border-b border-line bg-surface-2 p-2">
-        <div className="flex gap-1" role="group" aria-label="Labels">
-          {[false, true].map((v) => (
-            <button key={String(v)} type="button" aria-pressed={technical === v} onClick={() => setTechnical(v)} className={`rounded-lg border px-3 py-1 text-xs font-semibold ${technical === v ? 'border-primary bg-primary-fill text-on-primary' : 'border-line bg-surface text-ink'}`}>
-              {v ? 'System labels' : 'Everyday labels'}
-            </button>
-          ))}
-        </div>
+    <div className="flex flex-wrap gap-1" role="group" aria-label="Labels">
+      {[false, true].map((v) => (
+        <button key={String(v)} type="button" aria-pressed={technical === v} onClick={() => onChange(v)} className={`min-h-8 rounded-control border px-3 py-1 text-xs font-semibold max-sm:min-h-11 ${technical === v ? 'border-primary bg-primary-fill text-on-primary' : 'border-line bg-surface text-ink hover:border-primary'}`}>
+          {v ? 'System labels' : 'Everyday labels'}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+interface FrameProps {
+  label: string;
+  caption: string;
+  height?: number;
+  /** Accessible name of the drawing, when it says more than the short label. */
+  description?: string;
+  children: (t: Label) => ReactNode;
+}
+
+export function IllustrationFrame({ label, caption, height = 460, description, children }: FrameProps) {
+  const [technical, setTechnical] = useState(false);
+  const [open, setOpen] = useState(false);
+  const opener = useRef<HTMLButtonElement>(null);
+  const t: Label = (everyday, system) => (technical ? system : everyday);
+  // In the page the drawing is never narrower than 820 px, which keeps its smallest text at 12 px or more.
+  const drawing = (width?: number) => (
+    <svg viewBox={`0 0 800 ${height}`} className="block" style={width ? { width, minWidth: width } : { width: '100%', minWidth: 820 }} role="img" aria-label={description ?? label}>
+      <rect width="800" height={height} fill="var(--surface)" />
+      {Array.from({ length: Math.ceil(height / 100) }, (_, i) => (
+        <path key={i} d={`M0 ${i * 100 + 50} H800`} stroke="var(--border)" />
+      ))}
+      {children(t)}
+    </svg>
+  );
+  return (
+    <figure className="overflow-hidden rounded-panel border border-line bg-surface">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-surface-2 p-2">
+        <LabelToggle technical={technical} onChange={setTechnical} />
+        <button ref={opener} type="button" onClick={() => setOpen(true)} onPointerEnter={preload} onFocus={preload} onTouchStart={preload} aria-label={`Expand picture: ${label}`} className="inline-flex min-h-8 items-center gap-1.5 rounded-control border border-line bg-surface px-3 text-xs font-semibold text-ink hover:border-primary hover:text-primary max-sm:min-h-11">
+          <Maximize2 className="size-3.5" aria-hidden /> Expand
+        </button>
       </div>
-      <ScrollableDiagram label={label} hint="Scrolls sideways to see all of the picture.">
-        <svg viewBox={`0 0 800 ${height}`} className="block w-full min-w-[820px]" role="img" aria-label={label}>
-          <rect width="800" height={height} fill="var(--surface)" />
-          {Array.from({ length: Math.ceil(height / 100) }, (_, i) => (
-            <path key={i} d={`M0 ${i * 100 + 50} H800`} stroke="var(--border)" />
-          ))}
-          {children(t)}
-        </svg>
+      {open && (
+        <Suspense fallback={null}>
+          <DiagramViewer title={label} caption={caption} aside={<LabelToggle technical={technical} onChange={setTechnical} />} returnFocusTo={opener.current} onClose={() => setOpen(false)}>
+            {drawing}
+          </DiagramViewer>
+        </Suspense>
+      )}
+      <ScrollableDiagram label={label} hint="Scrolls sideways. Expand to zoom.">
+        {drawing()}
       </ScrollableDiagram>
       <figcaption className="border-t border-line bg-surface-2 px-4 py-2.5 text-sm text-muted">
         {caption}

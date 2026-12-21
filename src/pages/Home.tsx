@@ -95,11 +95,12 @@ function Welcome({ state }: { state: LearningState }) {
 
         <section aria-labelledby="curriculum-heading">
           <h2 id="curriculum-heading" className="text-title text-ink">{MODULES.length} modules, from one server to global systems</h2>
-          <ul className="mt-5 grid gap-5 md:grid-cols-3">
+          {/* Below lg each card puts its drawing beside the text, so the drawing stays big enough for its names. */}
+          <ul className="mt-5 grid gap-5 lg:grid-cols-3">
             {Object.entries(PICTURED).map(([slug, { Scene, text }]) => (
               <li key={slug}>
-                <Link to={`/learn/${slug}`} className="group flex h-full flex-col overflow-hidden rounded-panel border border-line bg-surface shadow-card transition hover:border-primary/50">
-                  <span className="block border-b border-line bg-surface-2/70 px-4 pt-2">
+                <Link to={`/learn/${slug}`} className="group flex h-full flex-col overflow-hidden rounded-panel border border-line bg-surface shadow-card transition hover:border-primary/50 sm:max-lg:flex-row">
+                  <span className="block border-b border-line bg-surface-2/70 px-4 pt-2 sm:max-lg:flex sm:max-lg:w-88 sm:max-lg:shrink-0 sm:max-lg:items-center sm:max-lg:border-r sm:max-lg:border-b-0 sm:max-lg:py-3 sm:max-lg:[&>span]:w-full">
                     <Scene />
                   </span>
                   <span className="flex flex-1 flex-col p-4">

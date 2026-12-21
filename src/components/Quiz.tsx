@@ -33,7 +33,7 @@ export function Quiz({ slug, questions }: { slug: string; questions: QuizQuestio
     <section aria-labelledby="quiz-title" className="space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-2">
         <div>
-          <h2 id="quiz-title" className="text-xl font-bold text-ink">Check your understanding</h2>
+          <h2 id="quiz-title" className="text-heading text-ink sm:text-2xl">Check your understanding</h2>
           <p className="text-sm text-muted">Pick an answer, then submit to see why it is right or wrong.</p>
         </div>
         {best && (
@@ -50,7 +50,7 @@ export function Quiz({ slug, questions }: { slug: string; questions: QuizQuestio
         return (
           <fieldset key={q.question} className="rounded-2xl border border-line bg-surface p-5">
             <legend className="sr-only">Question {qi + 1}</legend>
-            {q.kind && <p className="mb-1 text-xs font-semibold tracking-wide text-accent-strong uppercase">{q.kind}</p>}
+            {q.kind && <p className="mb-1 text-meta font-semibold text-accent-strong">{q.kind}</p>}
             <p className="font-medium text-ink">
               <span className="mr-2 text-primary">Q{qi + 1}.</span>
               {q.question}

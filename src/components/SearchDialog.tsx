@@ -1,21 +1,18 @@
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type RefObject } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { BookOpen, FlaskConical, Search, Tag, X } from 'lucide-react';
-import { CONCEPTS } from '../data/catalog';
+import { CONCEPT_BY_SLUG, CONCEPTS, conceptForSim } from '../data/catalog';
 import { GLOSSARY } from '../data/glossary';
+import { MODULE_BY_SLUG } from '../data/modules';
+import { GROUP_LABEL, groupResults, searchResults, type SearchResult } from '../lib/search';
 import { SIMS } from '../sims/registry';
 
-interface Result {
-  kind: 'Lesson' | 'Lab' | 'Term';
-  title: string;
-  sub: string;
-  to: string;
-}
+const moduleTitle = (moduleSlug?: string) => (moduleSlug ? MODULE_BY_SLUG[moduleSlug]?.title : undefined);
 
-const INDEX: Result[] = [
-  ...CONCEPTS.map((c) => ({ kind: 'Lesson' as const, title: c.title, sub: `${c.analogy.title} · ${c.summary}`, to: `/learn/${c.moduleSlug}/${c.slug}` })),
-  ...SIMS.map((s) => ({ kind: 'Lab' as const, title: s.title, sub: s.tagline, to: `/playground/${s.id}` })),
-  ...GLOSSARY.map((g) => ({ kind: 'Term' as const, title: g.term, sub: g.definition, to: `/glossary?q=${encodeURIComponent(g.term)}` })),
+const INDEX: SearchResult[] = [
+  ...CONCEPTS.map((c) => ({ kind: 'Lesson' as const, title: c.title, module: moduleTitle(c.moduleSlug), sub: c.summary, also: c.analogy.title, to: `/learn/${c.moduleSlug}/${c.slug}` })),
+  ...SIMS.map((s) => ({ kind: 'Lab' as const, title: s.title, module: moduleTitle(conceptForSim(s.id)?.moduleSlug), sub: s.tagline, to: `/playground/${s.id}` })),
+  ...GLOSSARY.map((g) => ({ kind: 'Term' as const, title: g.term, module: moduleTitle(g.concept ? CONCEPT_BY_SLUG[g.concept]?.moduleSlug : undefined), sub: g.definition, to: `/glossary?q=${encodeURIComponent(g.term)}` })),
 ];
 
 const ICON = { Lesson: BookOpen, Lab: FlaskConical, Term: Tag };
@@ -40,13 +37,7 @@ export function SearchDialog({ open, onClose, returnFocusRef }: { open: boolean;
   const listId = useId();
   const optionId = (i: number) => `${listId}-option-${i}`;
 
-  const results = useMemo(() => {
-    const needle = q.trim().toLowerCase();
-    if (!needle) return INDEX.filter((r) => r.kind === 'Lesson').slice(0, 8);
-    return INDEX.filter((r) => `${r.title} ${r.sub}`.toLowerCase().includes(needle))
-      .sort((a, b) => Number(b.title.toLowerCase().includes(needle)) - Number(a.title.toLowerCase().includes(needle)))
-      .slice(0, 12);
-  }, [q]);
+  const results = useMemo(() => searchResults(INDEX, q), [q]);
 
   useEffect(() => {
     if (!open) return;
@@ -77,7 +68,7 @@ export function SearchDialog({ open, onClose, returnFocusRef }: { open: boolean;
 
   if (!open) return null;
 
-  const go = (r: Result) => {
+  const go = (r: SearchResult) => {
     restoreFocus.current = false;
     onClose();
     navigate(r.to);
@@ -163,32 +154,38 @@ export function SearchDialog({ open, onClose, returnFocusRef }: { open: boolean;
           {hasResults ? `${results.length} ${q.trim() ? 'results' : 'suggested lessons'}` : 'No results'}
         </p>
         {hasResults ? (
-          <ul id={listId} className="max-h-[50vh] overflow-y-auto p-2" role="listbox" aria-label="Search results">
-            {results.map((r, i) => {
-              const Icon = ICON[r.kind];
-              return (
-                <li
-                  key={`${r.kind}-${r.title}`}
-                  id={optionId(i)}
-                  role="option"
-                  aria-selected={i === active}
-                  // Keep focus in the input while a result is clicked.
-                  onMouseDown={(e) => e.preventDefault()}
-                  onMouseEnter={() => setActive(i)}
-                  onClick={() => go(r)}
-                  className={`flex cursor-pointer items-start gap-3 rounded-xl px-3 py-2.5 text-left ${i === active ? 'bg-primary-soft' : ''}`}
-                >
-                  <Icon className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />
-                  <span className="min-w-0">
-                    <span className="block text-sm font-medium text-ink">
-                      {r.title} <span className="ml-1 text-xs font-semibold tracking-wide text-muted uppercase">{r.kind}</span>
-                    </span>
-                    <span className="block truncate text-xs text-muted">{r.sub}</span>
-                  </span>
-                </li>
-              );
-            })}
-          </ul>
+          <div id={listId} className="max-h-[55vh] overflow-y-auto px-2 pb-2" role="listbox" aria-label="Search results">
+            {groupResults(results).map((group) => (
+              <div key={group.kind} role="group" aria-labelledby={`${listId}-${group.kind}`}>
+                <div id={`${listId}-${group.kind}`} role="presentation" className="sticky top-0 bg-surface px-3 pt-3 pb-1 text-meta font-semibold text-muted">
+                  {GROUP_LABEL[group.kind]}
+                </div>
+                {group.items.map(({ result: r, index: i }) => {
+                  const Icon = ICON[r.kind];
+                  return (
+                    <div
+                      key={`${r.kind}-${r.title}`}
+                      id={optionId(i)}
+                      role="option"
+                      aria-selected={i === active}
+                      // Keep focus in the input while a result is clicked.
+                      onMouseDown={(e) => e.preventDefault()}
+                      onMouseEnter={() => setActive(i)}
+                      onClick={() => go(r)}
+                      className={`flex scroll-mt-9 cursor-pointer items-start gap-3 rounded-control px-3 py-2 text-left ${i === active ? 'bg-primary-soft' : ''}`}
+                    >
+                      <Icon className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />
+                      <span className="min-w-0">
+                        <span className="block text-sm font-semibold text-ink">{r.title}</span>
+                        {r.module && <span className="block text-meta font-medium text-primary">{r.module}</span>}
+                        <span className="block truncate text-meta text-muted">{r.sub}</span>
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            ))}
+          </div>
         ) : (
           <p className="px-3 py-8 text-center text-sm text-muted">No matches for “{q}”.</p>
         )}

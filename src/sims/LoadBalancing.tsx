@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { StepForward } from 'lucide-react';
 import type { SimProps } from '../types';
 import { createRng } from '../lib/random';
+import { useElementWidth } from '../lib/useElementWidth';
 import { ActionButton, Segmented, SimShell, Slider, Toggle, useChallenge, useTicker } from './kit';
 import {
   DEFAULT_CONFIG, QUEUE_LIMIT, avgLatency, challengeMet, createLbState, distribution, explainOutcome, lbTick, toggleServer, totalCapacity,
@@ -15,7 +16,8 @@ const ALGORITHMS: { value: LbAlgorithm; label: string }[] = [
   { value: 'least-conn', label: 'Least connections' },
   { value: 'two-choices', label: 'Power of two' },
 ];
-const ROW = 62;
+/** The drawing's natural width. In a narrower box it is redrawn at that width, so its text never shrinks. */
+const WIDE = 440;
 
 function loadPrefs(): LbConfig {
   try {
@@ -65,7 +67,16 @@ export function LoadBalancingSim({ onSolve }: SimProps) {
   const solved = useChallenge(challengeMet(state, cfg), onSolve);
   const share = distribution(state);
   const latency = avgLatency(state);
-  const height = cfg.servers * ROW + 8;
+  const [chartRef, chartWidth] = useElementWidth<HTMLDivElement>();
+  // Narrow layout: a slimmer balancer, and each server's status on its own line.
+  const compact = chartWidth > 0 && chartWidth < WIDE;
+  const width = compact ? Math.max(chartWidth, 260) : WIDE;
+  const row = compact ? 82 : 62;
+  const boxHeight = row - 8;
+  const balancerWidth = compact ? 56 : 84;
+  const balancerRight = 6 + balancerWidth;
+  const serverX = compact ? 84 : 180;
+  const height = cfg.servers * row + 8;
   const lbY = height / 2;
 
   return (
@@ -97,14 +108,18 @@ export function LoadBalancingSim({ onSolve }: SimProps) {
       ]}
       hint="Click a server to crash it, and click again to bring it back. Each small square is a request waiting in that server's queue."
     >
-      <svg viewBox={`0 0 440 ${height}`} className="w-full rounded-xl bg-surface-2" role="group" aria-label="Requests flowing from the load balancer to servers">
-        <rect x="6" y={lbY - 28} width="84" height="56" rx="12" fill="var(--primary-soft)" stroke="var(--primary)" strokeWidth="1.5" />
-        <text x="48" y={lbY - 4} textAnchor="middle" fontSize="12" fontWeight="700" fill="var(--text)">Load</text>
-        <text x="48" y={lbY + 11} textAnchor="middle" fontSize="12" fontWeight="700" fill="var(--text)">balancer</text>
+      {/* Capped so a wide screen does not blow the drawing up and push the results off screen. */}
+      <div ref={chartRef} className="mx-auto max-w-xl">
+      <svg viewBox={`0 0 ${width} ${height}`} className="block w-full rounded-xl bg-surface-2" role="group" aria-label="Requests flowing from the load balancer to servers">
+        <rect x="6" y={lbY - 28} width={balancerWidth} height="56" rx="12" fill="var(--primary-soft)" stroke="var(--primary)" strokeWidth="1.5" />
+        <text x={6 + balancerWidth / 2} y={lbY - 4} textAnchor="middle" fontSize="12" fontWeight="700" fill="var(--text)">Load</text>
+        <text x={6 + balancerWidth / 2} y={lbY + 11} textAnchor="middle" fontSize="12" fontWeight="700" fill="var(--text)">balancer</text>
 
         {state.servers.map((server, i) => {
-          const y = 8 + i * ROW;
-          const mid = y + 27;
+          const y = 8 + i * row;
+          const mid = y + boxHeight / 2;
+          const textX = serverX + 10;
+          const endX = width - 14;
           const tone = !server.up ? 'var(--danger)' : server.queue.length > 8 ? 'var(--warn)' : 'var(--accent)';
           // The visible words, in reading order. The accessible name must start with exactly these (WCAG 2.5.3),
           // so a speech-input user can say what they see, with the extra detail added after.
@@ -113,7 +128,7 @@ export function LoadBalancingSim({ onSolve }: SimProps) {
           const done = `${server.served} done`;
           return (
             <g key={i}>
-              <line x1="90" y1={lbY} x2="178" y2={mid} stroke="var(--border)" strokeWidth="1.5" strokeDasharray={server.inRotation ? undefined : '4 4'} />
+              <line x1={balancerRight} y1={lbY} x2={serverX - 2} y2={mid} stroke="var(--border)" strokeWidth="1.5" strokeDasharray={server.inRotation ? undefined : '4 4'} />
               <g
                 role="button"
                 tabIndex={0}
@@ -122,20 +137,20 @@ export function LoadBalancingSim({ onSolve }: SimProps) {
                 onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), setState((s) => toggleServer(s, i)))}
                 className="cursor-pointer"
               >
-                <rect x="180" y={y} width="254" height="54" rx="10" fill="var(--surface)" stroke={tone} strokeWidth="1.8" />
-                <text x="190" y={y + 17} fontSize="12" fontWeight="700" fill="var(--text)">
+                <rect x={serverX} y={y} width={width - serverX - 6} height={boxHeight} rx="10" fill="var(--surface)" stroke={tone} strokeWidth="1.8" />
+                <text x={textX} y={y + 17} fontSize="12" fontWeight="700" fill="var(--text)">
                   {name}
                   {/* Trailing spaces keep the concatenated visible text ("Server 1 0% of requests 0 done") equal to the start of the accessible name. */}
                   {' '}
                 </text>
-                <text x="426" y={y + 17} textAnchor="end" fontSize="12" fill={tone}>
+                <text x={compact ? textX : endX} y={y + (compact ? 34 : 17)} textAnchor={compact ? 'start' : 'end'} fontSize="12" fill={tone}>
                   {status}
                   {' '}
                 </text>
                 {Array.from({ length: QUEUE_LIMIT }, (_, q) => (
-                  <rect key={q} x={190 + (q % 15) * 9} y={y + 25 + Math.floor(q / 15) * 9} width="7" height="7" rx="1.5" fill={q < server.queue.length ? tone : 'var(--surface-2)'} />
+                  <rect key={q} x={textX + (q % 15) * 9} y={y + (compact ? 42 : 25) + Math.floor(q / 15) * 9} width="7" height="7" rx="1.5" fill={q < server.queue.length ? tone : 'var(--surface-2)'} />
                 ))}
-                <text x="426" y={y + 40} textAnchor="end" fontSize="12" fill="var(--muted)">
+                <text x={compact ? textX : endX} y={y + (compact ? 70 : 40)} textAnchor={compact ? 'start' : 'end'} fontSize="12" fill="var(--muted)">
                   {done}
                 </text>
               </g>
@@ -147,16 +162,17 @@ export function LoadBalancingSim({ onSolve }: SimProps) {
           d.server < cfg.servers ? (
             <circle
               key={d.id}
-              cx="90"
+              cx={balancerRight}
               cy={lbY}
               r="4"
               fill={d.ok ? 'var(--primary)' : 'var(--danger)'}
               className="lb-dot"
-              style={{ '--dx': '90px', '--dy': `${8 + d.server * ROW + 27 - lbY}px` } as React.CSSProperties}
+              style={{ '--dx': `${serverX - balancerRight}px`, '--dy': `${8 + d.server * row + boxHeight / 2 - lbY}px` } as React.CSSProperties}
             />
           ) : null,
         )}
       </svg>
+      </div>
       <p className="mt-2 rounded-xl border border-accent/30 bg-accent-soft p-3 text-sm text-ink" role="status">
         <b>What is happening: </b>
         {explainOutcome(state, cfg)}

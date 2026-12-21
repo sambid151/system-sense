@@ -124,7 +124,7 @@ export function MobileSectionBar({ entries, activeId, read, onMarkRead }: BarPro
 
       {open && (
         <div id={panelId} className="absolute inset-x-0 top-full max-h-[calc(100dvh-8rem)] overflow-y-auto border-b border-line bg-surface px-4 py-2 shadow-lg sm:px-6">
-          <p className="px-2 pt-1 pb-1 text-xs font-semibold tracking-widest text-muted uppercase">On this page</p>
+          <p className="px-2 py-1 text-sm font-semibold text-ink">On this page</p>
           <ul ref={listRef} onKeyDown={moveFocus}>
             {entries.map((t) => (
               <li key={t.id}>

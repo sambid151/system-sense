@@ -82,7 +82,7 @@ export function SimShell({ challenge, solved, controls, metrics, children, runni
           <Target className="mt-0.5 size-5 shrink-0 text-primary" aria-hidden />
         )}
         <div className="min-w-0 flex-1">
-          <p className="text-xs font-semibold tracking-wide text-muted uppercase">{solved ? 'Challenge solved' : 'Your challenge'}</p>
+          <p className={`text-meta font-semibold ${solved ? 'text-accent-strong' : 'text-primary'}`}>{solved ? 'Challenge solved' : 'Your challenge'}</p>
           <p className="text-sm font-medium text-ink">{challenge}</p>
           {status && <div className="mt-1 text-xs text-muted">{status}</div>}
         </div>
@@ -117,7 +117,7 @@ export function SimShell({ challenge, solved, controls, metrics, children, runni
             <dl className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
               {metrics.map((m) => (
                 <div key={m.label} className="rounded-xl border border-line bg-surface-2 px-3 py-2">
-                  <dt className="text-xs font-medium tracking-wide text-muted uppercase">{m.label}</dt>
+                  <dt className="text-meta text-muted">{m.label}</dt>
                   <dd className={`font-mono text-lg font-semibold tabular-nums ${toneClass[m.tone ?? 'neutral']}`}>{m.value}</dd>
                 </div>
               ))}
@@ -218,6 +218,22 @@ export function Toggle({ label, checked, onChange, description }: ToggleProps) {
         {description && <span className="block text-xs text-muted">{description}</span>}
       </span>
     </label>
+  );
+}
+
+/**
+ * Labels along a chart's time axis, as HTML so they keep their size however narrow the chart is drawn. `at` runs from
+ * 0 to 1. `stagger` puts every other label on a second line, for labels that would otherwise run into each other.
+ */
+export function AxisLabels({ labels, stagger = false }: { labels: { at: number; text: string }[]; stagger?: boolean }) {
+  return (
+    <div className={`relative mt-1 text-meta text-muted ${stagger ? 'h-10' : 'h-5'}`}>
+      {labels.map((l, i) => (
+        <span key={l.text} className={`absolute whitespace-nowrap ${stagger && i % 2 ? 'top-5' : 'top-0'}`} style={{ left: `${l.at * 100}%`, transform: `translateX(-${l.at * 100}%)` }}>
+          {l.text}
+        </span>
+      ))}
+    </div>
   );
 }
 

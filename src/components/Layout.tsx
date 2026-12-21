@@ -114,7 +114,7 @@ export function Layout() {
               <Search className="size-4" aria-hidden />
               {/* Visually hidden on narrow screens, still the button's accessible name. */}
               <span className="max-sm:sr-only">Search</span>
-              <kbd className="hidden rounded border border-line px-1 text-xs sm:inline" aria-hidden>Ctrl K</kbd>
+              <kbd className="hidden rounded border border-line px-1 text-xs whitespace-nowrap sm:inline" aria-hidden>Ctrl K</kbd>
             </button>
             <button type="button" onClick={toggle} aria-label={dark ? 'Switch to light theme' : 'Switch to dark theme'} className="inline-flex size-11 items-center justify-center rounded-xl border border-line bg-surface text-muted transition hover:border-primary hover:text-ink sm:size-10">
               {dark ? <Sun className="size-4" aria-hidden /> : <Moon className="size-4" aria-hidden />}

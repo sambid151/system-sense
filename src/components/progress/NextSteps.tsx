@@ -3,7 +3,7 @@ import { ArrowRight, BookOpen, FlaskConical, ListChecks, RotateCcw } from 'lucid
 import { MODULE_BY_SLUG } from '../../data/modules';
 import { sectionLabel } from '../lesson/RichLessonBody';
 import { lessonPath } from '../../lib/lessonPath';
-import type { ContinueTarget, LessonRef, Recommendation, RecommendationKind } from '../../store/learning';
+import type { ActivityKind, ContinueTarget, LessonRef, Recommendation, RecommendationKind } from '../../store/learning';
 import { Badge, Card } from '../ui';
 
 const KIND: Record<RecommendationKind, { label: string; tone: 'warn' | 'accent' | 'primary' | 'muted'; icon: typeof BookOpen }> = {
@@ -12,6 +12,8 @@ const KIND: Record<RecommendationKind, { label: string; tone: 'warn' | 'accent' 
   quiz: { label: 'Quiz', tone: 'primary', icon: ListChecks },
   next: { label: 'Next lesson', tone: 'muted', icon: BookOpen },
 };
+
+export const ACTIVITY_LABEL: Record<ActivityKind, string> = { read: 'Read', lab: 'Solved lab', build: 'Solved scenario', quiz: 'Quiz', bookmark: 'Bookmarked' };
 
 /** The lesson to carry on with, described in the learner's own terms. */
 export function describeContinue(t: ContinueTarget<LessonRef>): { heading: string; action: string; to: string; detail: string } {

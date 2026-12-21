@@ -30,7 +30,7 @@ describe('continueLearning', () => {
   });
 
   it('wraps to the first unfinished lesson when everything after the last visit is finished', () => {
-    const s: LearningState = { ...everything, quiz: { ...everything.quiz, a: { correct: 1, total: 3 } }, lastVisit: { slug: 'e', section: null, at: 9 } };
+    const s: LearningState = { ...everything, solved: { sc: 1, sd: 1 }, lastVisit: { slug: 'e', section: null, at: 9 } };
     expect(continueLearning(s, concepts)).toMatchObject({ concept: concepts[0], kind: 'next' });
   });
 

@@ -58,16 +58,6 @@ export function ProgressRing({ value, size = 44, label }: { value: number; size?
   );
 }
 
-export function SectionHeading({ eyebrow, title, children }: { eyebrow?: string; title: string; children?: ReactNode }) {
-  return (
-    <div className="mb-6">
-      {eyebrow && <p className="mb-1 text-xs font-semibold tracking-widest text-primary uppercase">{eyebrow}</p>}
-      <h2 className="text-title text-ink">{title}</h2>
-      {children && <p className="mt-2 max-w-2xl text-muted">{children}</p>}
-    </div>
-  );
-}
-
 export function EmptyState({ title, children, action, as: Title = 'p' }: { title: string; children?: ReactNode; action?: ReactNode; as?: 'p' | 'h1' }) {
   return (
     <div className="flex flex-col items-center justify-center rounded-panel border border-dashed border-line bg-surface-2 px-6 py-12 text-center">

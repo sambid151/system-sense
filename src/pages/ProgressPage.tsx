@@ -7,15 +7,13 @@ import { CONCEPTS, CONCEPT_BY_SLUG } from '../data/catalog';
 import { SCENARIOS } from '../lib/buildModel';
 import { lessonPath } from '../lib/lessonPath';
 import { Card, ProgressRing, Skeleton } from '../components/ui';
-import { ContinueCard, RecommendationList } from '../components/progress/NextSteps';
-import { continueLearning, formatWhen, moduleProgress, quizStats, recentActivity, recommendations, revisionTopics, type ActivityKind } from '../store/learning';
+import { ACTIVITY_LABEL, ContinueCard, RecommendationList } from '../components/progress/NextSteps';
+import { continueLearning, formatWhen, moduleProgress, quizStats, recentActivity, recommendations, revisionTopics } from '../store/learning';
 import { useLearning, resolveLab } from '../store/useLearning';
 import { useOverallProgress } from '../store/useOverallProgress';
 
 /** Backup and restore sits below the fold and is rarely used, so its code loads on demand. */
 const BackupPanel = lazy(() => import('../components/progress/BackupPanel').then((m) => ({ default: m.BackupPanel })));
-
-const ACTIVITY_LABEL: Record<ActivityKind, string> = { read: 'Read', lab: 'Solved lab', build: 'Solved scenario', quiz: 'Quiz', bookmark: 'Bookmarked' };
 
 export function ProgressPage() {
   usePageTitle('Progress');
@@ -46,8 +44,8 @@ export function ProgressPage() {
         <ProgressRing value={overall.fraction} size={84} />
         <div className="min-w-0 flex-1">
           <p className="text-xs font-semibold tracking-widest text-primary uppercase">Your progress</p>
-          <h1 className="text-3xl font-bold tracking-tight text-ink">{overall.done} of {overall.total} concepts complete</h1>
-          <p className="text-muted">A concept is complete when you have read it, solved its lab (where it has one) and got every quiz answer right.</p>
+          <h1 className="text-3xl font-bold tracking-tight text-ink">{overall.done} of {overall.total} concepts completed</h1>
+          <p className="text-muted">A concept is completed when you have read it, solved its lab (where it has one) and taken its quiz. You have mastered {overall.masteredCount}: completed with full marks.</p>
         </div>
       </header>
 
@@ -187,7 +185,7 @@ export function ProgressPage() {
                       </td>
                       <Cell ok={r.read} label="Read" />
                       <Cell ok={r.solved} label={r.hasSim ? 'Lab' : 'No lab'} />
-                      <Cell ok={r.quizPerfect} label={quiz[r.concept.slug] ? `${quiz[r.concept.slug].correct}/${quiz[r.concept.slug].total}` : 'Quiz'} />
+                      <Cell ok={r.quizAttempted} label={quiz[r.concept.slug] ? `${quiz[r.concept.slug].correct}/${quiz[r.concept.slug].total}` : 'Quiz'} />
                     </tr>
                   ))}
                 </tbody>

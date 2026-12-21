@@ -28,7 +28,7 @@ export function LessonPage() {
   const [params, setParams] = useSearchParams();
   usePageTitle(concept && concept.moduleSlug === moduleSlug ? concept.title : 'Page not found');
   // The entries link to sections, so they appear once the content has loaded.
-  const done = { read: status.read, sim: status.solved, quiz: status.quizPerfect };
+  const done = { read: status.read, sim: status.solved, quiz: status.quizAttempted };
   const toc = full && concept ? tocFor(concept.simId).map((t) => ({ id: t.id, label: t.label, done: done[t.kind] })) : [];
   const activeSection = useActiveSection(toc.map((t) => t.id), slug);
   const valid = Boolean(concept && concept.moduleSlug === moduleSlug);
@@ -106,7 +106,7 @@ export function LessonPage() {
             <div className="flex flex-wrap items-center gap-2">
               <LevelBadge level={concept.level} />
               <span className="flex items-center gap-1 text-xs text-muted"><Clock className="size-3.5" aria-hidden /> {concept.minutes} min</span>
-              {status.done && <span className="flex items-center gap-1 text-xs font-semibold text-accent-strong"><CheckCircle2 className="size-3.5" aria-hidden /> Completed</span>}
+              {status.done && <span className="flex items-center gap-1 text-xs font-semibold text-accent-strong"><CheckCircle2 className="size-3.5" aria-hidden /> {status.mastered ? 'Mastered' : 'Completed'}</span>}
               <button type="button" onClick={() => toggleBookmark(concept.slug)} aria-pressed={bookmarked} className={`ml-auto inline-flex min-h-8 items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-semibold max-sm:min-h-11 ${bookmarked ? 'border-primary bg-primary-soft text-primary' : 'border-line text-muted hover:border-primary'}`}>
                 <Bookmark className="size-3.5" fill={bookmarked ? 'currentColor' : 'none'} aria-hidden /> {bookmarked ? 'Bookmarked' : 'Bookmark'}
               </button>

@@ -10,7 +10,7 @@ const empty: ProgressSnapshot = { read: {}, solved: {}, quiz: {} };
 
 describe('summarizeProgress', () => {
   it('shows 0% when nothing is finished, even with partial work', () => {
-    const partial: ProgressSnapshot = { read: { a: 1, b: 2 }, solved: { 'sim-a': 3 }, quiz: { b: { correct: 2, total: 3 } } };
+    const partial: ProgressSnapshot = { read: { a: 1, b: 2 }, solved: { 'sim-a': 3 }, quiz: { c: { correct: 2, total: 3 } } };
     const s = summarizeProgress(partial, concepts);
     expect(s.done).toBe(0);
     expect(s.fraction).toBe(0);
@@ -21,6 +21,12 @@ describe('summarizeProgress', () => {
     const s = summarizeProgress(empty, concepts);
     expect(s.fraction).toBe(0);
     expect(s.started).toBe(false);
+  });
+
+  it('completes a concept on any quiz score and masters it only on full marks', () => {
+    const state: ProgressSnapshot = { read: { a: 1, b: 1 }, solved: { 'sim-a': 1 }, quiz: { a: { correct: 1, total: 3 }, b: { correct: 3, total: 3 }, c: { correct: 3, total: 3 } } };
+    const s = summarizeProgress(state, concepts);
+    expect([s.done, s.masteredCount, s.inProgressCount, s.attemptedCount, s.quizCount]).toEqual([2, 1, 1, 3, 2]);
   });
 
   it('counts a concept as done after read, lab and perfect quiz', () => {

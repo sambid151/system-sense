@@ -21,6 +21,18 @@ section heading · `text-lead` (18/1.6) intro line · `text-body` (17/1.7) lesso
 and badges. The project floor for rendered text is 12 px. Existing `text-sm` / `text-xs` stay for interface text;
 pages move to the named sizes as they are reworked in slices 5B and 5C.
 
+## Learning pages (slice 5B)
+
+* `components/learning/LessonMeter`: one segment per lesson, in lesson order. Green is completed, a half-filled purple
+  segment is in progress, grey is not started. It always carries the counts as text or as its accessible name.
+* `components/learning/LessonRow`: a lesson with its status (icon plus words) and separate Read, Lab and Quiz
+  indicators, each linking to that part of the lesson. Lessons without a lab say "No lab". Used by Curriculum and
+  module pages.
+* Home, Curriculum and module pages use the named type and radius tokens, have no uppercase eyebrow labels, and number
+  things only where there is an order (modules, lesson steps).
+* Curriculum keeps search and filter in component state and writes them to the address with `history.replaceState`.
+  Binding the search box to router state made it lose keystrokes, because router updates are applied late.
+
 ## Diagrams
 
 * Scene pictures (`SceneSvg`) are never drawn narrower than `SCENE_MIN_WIDTH` (860 px). Their smallest text is

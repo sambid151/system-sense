@@ -37,6 +37,20 @@ Rules enforced by `parseProgress` (`progressData.ts`): keys match `^[A-Za-z0-9][
 Entries for lessons or labs that are no longer in the catalog are kept (they are simply not counted), so removing
 a lesson never deletes a learner's history.
 
+## Derived learning states
+
+These are worked out from the saved data each time (`conceptStatus` in `progressData.ts`, labels in
+`curriculum.ts`). Nothing about them is stored, so changing the rule changes no saved record.
+
+| State | Rule |
+| --- | --- |
+| Not started | no `read`, `solved` or `quiz` entry (a bookmark or `lastVisit` alone does not count) |
+| In progress | some of the lesson's activities, not all |
+| Completed | read, lab solved where the lesson has one, and a `quiz` record with any score |
+| Mastered | completed, and `correct === total` |
+
+Before slice 5B, "done" also required full marks. `quiz` still holds the best attempt, as before.
+
 ## Migration (v1 to v2)
 
 There is no separate "upgrade step": every version is read by the same tolerant reader, `migrateProgress`.

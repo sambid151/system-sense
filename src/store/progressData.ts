@@ -176,16 +176,31 @@ export function migrateProgress(persisted: unknown): ProgressData {
   return parseProgress(persisted, 'lenient').data;
 }
 
-/** Status of one concept. Lives here (not in the store) so pure code such as import previews can use it. */
-export function conceptStatus(
-  state: Pick<ProgressData, 'read' | 'solved' | 'quiz'>,
-  slug: string,
-  simId?: string,
-): { read: boolean; solved: boolean; quizPerfect: boolean; done: boolean; hasSim: boolean } {
+export interface ConceptStatus {
+  read: boolean;
+  solved: boolean;
+  quizAttempted: boolean;
+  quizPerfect: boolean;
+  hasSim: boolean;
+  /** Any reading, lab or quiz activity. */
+  started: boolean;
+  /** Completed: read, lab solved (where the lesson has one) and quiz taken, whatever the score. */
+  done: boolean;
+  /** Completed with full marks on the quiz. */
+  mastered: boolean;
+}
+
+/**
+ * Status of one concept, derived from saved data and never stored. Lives here (not in the store) so pure code
+ * such as import previews can use it.
+ */
+export function conceptStatus(state: Pick<ProgressData, 'read' | 'solved' | 'quiz'>, slug: string, simId?: string): ConceptStatus {
   const read = Boolean(state.read[slug]);
   const hasSim = Boolean(simId);
   const solved = Boolean(simId && state.solved[simId]);
   const q = state.quiz[slug];
+  const quizAttempted = Boolean(q);
   const quizPerfect = Boolean(q && q.correct === q.total);
-  return { read, solved, quizPerfect, hasSim, done: read && (solved || !hasSim) && quizPerfect };
+  const done = read && (solved || !hasSim) && quizAttempted;
+  return { read, solved, quizAttempted, quizPerfect, hasSim, started: read || solved || quizAttempted, done, mastered: done && quizPerfect };
 }

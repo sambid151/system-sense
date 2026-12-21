@@ -54,6 +54,8 @@ export function BackupPanel() {
   const [pending, setPending] = useState<Pending | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
   const [confirmingReset, setConfirmingReset] = useState(false);
+  /** A replacement or reset is waiting to be saved; stops a second press. */
+  const [busy, setBusy] = useState(false);
   const [backupTick, setBackupTick] = useState(0);
   const fileInput = useRef<HTMLInputElement>(null);
   const previewRef = useRef<HTMLDivElement>(null);
@@ -120,9 +122,11 @@ export function BackupPanel() {
     setPending({ source: 'restore', data: parsed.data, label: `the safety copy from ${new Date(backup.savedAt).toLocaleString()}`, dropped: parsed.dropped });
   };
 
-  const onConfirm = () => {
-    if (!pending) return;
-    const result = replaceProgress(pending.data, pending.source);
+  const onConfirm = async () => {
+    if (!pending || busy) return;
+    setBusy(true);
+    const result = await replaceProgress(pending.data, pending.source);
+    setBusy(false);
     if (result.ok) {
       setNotice({ tone: 'ok', text: `Progress ${pending.source === 'import' ? 'imported' : 'restored'}. What you had before was saved as a safety copy, so this can be undone.` });
       setPending(null);
@@ -132,8 +136,11 @@ export function BackupPanel() {
     setBackupTick((t) => t + 1);
   };
 
-  const onReset = () => {
-    const result = reset();
+  const onReset = async () => {
+    if (busy) return;
+    setBusy(true);
+    const result = await reset();
+    setBusy(false);
     setConfirmingReset(false);
     setPending(null);
     setNotice(result.ok ? { tone: 'ok', text: 'Progress reset. A safety copy was saved, so you can bring it back with "Restore safety copy" below.' } : { tone: 'error', text: result.error });
@@ -216,7 +223,7 @@ export function BackupPanel() {
           {pending.dropped > 0 && <p className="mt-3 text-sm text-muted">{pending.dropped} unreadable entr{pending.dropped === 1 ? 'y' : 'ies'} in this copy will be left out.</p>}
           <p className="mt-3 text-sm text-muted">Nothing changes until you confirm.</p>
           <div className="mt-3 flex flex-wrap gap-3">
-            <button type="button" onClick={onConfirm} className="inline-flex min-h-11 items-center rounded-xl bg-primary-fill px-4 text-sm font-semibold text-on-primary transition hover:bg-primary-fill-hover sm:min-h-10">Replace my progress</button>
+            <button type="button" onClick={onConfirm} disabled={busy} className="inline-flex min-h-11 items-center rounded-xl bg-primary-fill px-4 text-sm font-semibold text-on-primary transition hover:bg-primary-fill-hover sm:min-h-10">Replace my progress</button>
             <button type="button" onClick={() => setPending(null)} className={buttonClass}>Cancel</button>
           </div>
         </div>
@@ -238,7 +245,7 @@ export function BackupPanel() {
         {confirmingReset ? (
           <div className="flex flex-wrap items-center gap-3">
             <p className="text-sm text-ink">This clears all saved progress in this browser. A safety copy is kept so you can restore it.</p>
-            <button type="button" onClick={onReset} className="rounded-lg bg-danger-fill px-3 py-1.5 text-sm font-medium text-on-primary max-sm:min-h-11">Yes, reset everything</button>
+            <button type="button" onClick={onReset} disabled={busy} className="rounded-lg bg-danger-fill px-3 py-1.5 text-sm font-medium text-on-primary max-sm:min-h-11">Yes, reset everything</button>
             <button type="button" onClick={() => setConfirmingReset(false)} className="rounded-lg border border-line px-3 py-1.5 text-sm font-medium text-ink max-sm:min-h-11">Cancel</button>
           </div>
         ) : (

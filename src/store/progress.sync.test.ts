@@ -143,7 +143,7 @@ describe('reset, import and restore across tabs', () => {
     map.set(KEY, envelope({ ...V1_PARTIAL, lastVisit: null }, 2));
     const a = await openTab();
     const b = await openTab();
-    expect(a.state().replaceProgress(V2_FULL, 'import')).toEqual({ ok: true });
+    expect(await a.state().replaceProgress(V2_FULL, 'import')).toEqual({ ok: true });
     b.state().markRead('quorums');
     expect(keys(saved().read)).toEqual(['load-balancing', 'quorums']);
     expect(saved().quiz).toEqual(V2_FULL.quiz);
@@ -151,7 +151,7 @@ describe('reset, import and restore across tabs', () => {
     const copy = stored(BACKUP_SLOT).data as ProgressData;
     expect(copy.read).toEqual(V1_PARTIAL.read);
     const beforeRestore = raw();
-    expect(b.state().replaceProgress(copy, 'restore')).toEqual({ ok: true });
+    expect(await b.state().replaceProgress(copy, 'restore')).toEqual({ ok: true });
     a.hear(beforeRestore);
     expect(a.state().read).toEqual(V1_PARTIAL.read);
   });
@@ -168,7 +168,7 @@ describe('reset, import and restore across tabs', () => {
     map.set(KEY, envelope(V2_FULL, 2));
     const a = await openTab();
     failWrite = (k) => k === BACKUP_SLOT;
-    expect(a.state().reset().ok).toBe(false);
+    expect((await a.state().reset()).ok).toBe(false);
     expect(saved()).toEqual(V2_FULL);
     expect(a.state().quiz).toEqual(V2_FULL.quiz);
   });
@@ -297,8 +297,8 @@ describe('a record from a newer version', () => {
     a.state().recordQuiz('quorums', 3, 3);
     a.state().toggleBookmark('raft');
     a.state().visit('quorums', 'quiz');
-    expect(a.state().reset().ok).toBe(false);
-    expect(a.state().replaceProgress(V2_FULL, 'import').ok).toBe(false);
+    expect((await a.state().reset()).ok).toBe(false);
+    expect((await a.state().replaceProgress(V2_FULL, 'import')).ok).toBe(false);
     expect(raw()).toBe(NEWER);
     expect(map.has(BACKUP_SLOT)).toBe(false);
     expect(a.state().storageStatus).toBe('newer');
@@ -329,8 +329,8 @@ describe('a record from a newer version', () => {
     map.set(BACKUP_SLOT, copy);
     map.set(KEY, envelope(V2_FULL, 2));
     const a = await openTab();
-    expect(a.state().reset().ok).toBe(false);
-    expect(a.state().replaceProgress(emptyProgress(), 'import').ok).toBe(false);
+    expect((await a.state().reset()).ok).toBe(false);
+    expect((await a.state().replaceProgress(emptyProgress(), 'import')).ok).toBe(false);
     expect(map.get(BACKUP_SLOT)).toBe(copy);
     expect(saved()).toEqual(V2_FULL);
   });
@@ -354,7 +354,7 @@ describe('unreadable or unreachable storage', () => {
     a.state().markRead('caching');
     expect(raw()).toBe('{broken');
     expect(a.state().storageStatus).toBe('blocked');
-    expect(a.state().reset().ok).toBe(false);
+    expect((await a.state().reset()).ok).toBe(false);
   });
 
   it('keeps working in memory when the browser refuses access', async () => {
@@ -368,7 +368,7 @@ describe('unreadable or unreachable storage', () => {
     a.sync();
     expect(a.state().storageStatus).toBe('unavailable');
     expect(keys(a.state().read)).toEqual(['caching']);
-    expect(a.state().replaceProgress(V2_FULL, 'import').ok).toBe(false);
+    expect((await a.state().replaceProgress(V2_FULL, 'import')).ok).toBe(false);
   });
 
   it('gives a tab opened mid-way exactly what has been saved', async () => {

@@ -188,7 +188,7 @@ describe('actions', () => {
   it('reset saves a safety copy first', async () => {
     mem.setItem(KEY, envelope(V2_FULL, 2));
     const useProgress = await load();
-    expect(useProgress.getState().reset()).toEqual({ ok: true });
+    expect(await useProgress.getState().reset()).toEqual({ ok: true });
     expect(dataOnly(useProgress.getState())).toEqual(emptyProgress());
     expect(stored(BACKUP_SLOT)).toMatchObject({ reason: 'reset', data: V2_FULL });
   });
@@ -206,7 +206,7 @@ describe('replacing progress (import and restore)', () => {
     mem.setItem(KEY, envelope(V1_PARTIAL, 1));
     const useProgress = await load();
     const incoming = { ...V2_FULL };
-    expect(useProgress.getState().replaceProgress(incoming, 'import')).toEqual({ ok: true });
+    expect(await useProgress.getState().replaceProgress(incoming, 'import')).toEqual({ ok: true });
     expect(dataOnly(useProgress.getState())).toEqual(V2_FULL);
     expect(stored().state).toEqual(V2_FULL);
     expect(stored(BACKUP_SLOT)).toMatchObject({ reason: 'import', data: { ...V1_PARTIAL, lastVisit: null } });
@@ -214,7 +214,7 @@ describe('replacing progress (import and restore)', () => {
 
   it('skips the backup when there is nothing to protect', async () => {
     const useProgress = await load();
-    expect(useProgress.getState().replaceProgress(V2_FULL, 'import')).toEqual({ ok: true });
+    expect(await useProgress.getState().replaceProgress(V2_FULL, 'import')).toEqual({ ok: true });
     expect(mem.getItem(BACKUP_SLOT)).toBeNull();
   });
 
@@ -223,7 +223,7 @@ describe('replacing progress (import and restore)', () => {
     const useProgress = await load();
     const before = mem.getItem(KEY);
     mem.failWritesFor = (k) => k === BACKUP_SLOT;
-    const r = useProgress.getState().replaceProgress(V2_FULL, 'import');
+    const r = await useProgress.getState().replaceProgress(V2_FULL, 'import');
     expect(r.ok).toBe(false);
     expect(dataOnly(useProgress.getState())).toEqual({ ...V1_PARTIAL, lastVisit: null });
     expect(mem.getItem(KEY)).toBe(before);
@@ -233,7 +233,7 @@ describe('replacing progress (import and restore)', () => {
     mem.setItem(KEY, envelope(V2_FULL, 2));
     const useProgress = await load();
     mem.failWritesFor = (k) => k === KEY;
-    const r = useProgress.getState().replaceProgress({ ...emptyProgress(), read: { a1: 1_766_300_000_000 } }, 'import');
+    const r = await useProgress.getState().replaceProgress({ ...emptyProgress(), read: { a1: 1_766_300_000_000 } }, 'import');
     expect(r.ok).toBe(false);
     expect(dataOnly(useProgress.getState())).toEqual(V2_FULL);
   });

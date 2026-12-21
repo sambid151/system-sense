@@ -2,12 +2,14 @@
  * Learner progress, kept in this browser's localStorage only.
  *
  * Several tabs may be open. A change is therefore never written from this tab's memory: it is applied to the
- * record as it is in storage now, and only that result is written. See docs/PROGRESS_DATA.md, "Several tabs".
+ * record as it is in storage now, and only that result is written. Where the browser has Web Locks, tabs also take
+ * turns doing that. See docs/PROGRESS_DATA.md, "Several tabs".
  */
 import { create } from 'zustand';
 import { saveBackup } from './backupStorage';
 import { mergeProgress } from './mergeProgress';
 import { conceptStatus, emptyProgress, isEmptyProgress, type ProgressData } from './progressData';
+import { lockManager, releaseIfSuperseded, releaseMarker, withWriteLock } from './progressLock';
 import { readRecord, readStored, STORAGE_KEY, writeStored, type Stored, type StoredKind } from './progressStorage';
 
 export { conceptStatus };
@@ -27,11 +29,11 @@ interface ProgressActions {
   visit: (slug: string, section: string | null) => void;
   /**
    * Replace all progress with `data` (already validated). The current progress is copied to the safety
-   * backup first; if that or the write fails, nothing is changed.
+   * backup first; if that or the write fails, nothing is changed. Resolves once it is saved.
    */
-  replaceProgress: (data: ProgressData, reason: 'import' | 'restore') => Result;
+  replaceProgress: (data: ProgressData, reason: 'import' | 'restore') => Promise<Result>;
   /** Delete all progress. A safety copy is saved first; if it cannot be, nothing is deleted. */
-  reset: () => Result;
+  reset: () => Promise<Result>;
 }
 
 type ProgressState = ProgressData & ProgressActions & { storageStatus: StorageStatus };
@@ -46,6 +48,22 @@ const RACE_WINDOW_MS = 2_000;
 
 /** Changes made while storage refused writes. They are applied again on the next successful write. */
 let unsaved: Change[] = [];
+/**
+ * Changes shown on screen and waiting for their turn to be saved, oldest first. Each asks for the lock on its own, so
+ * the browser's queue keeps every change and replacement, from every tab, in the order it was made.
+ */
+let waiting: Change[] = [];
+/** The latest save that had to wait. */
+let latestSave: Promise<unknown> = Promise.resolve();
+
+/** Resolves when everything changed so far has been written, or has failed to be. */
+export async function settled(): Promise<void> {
+  let seen;
+  do {
+    seen = latestSave;
+    await seen;
+  } while (seen !== latestSave);
+}
 /** What recent writes here started from, to recognise one made by another tab from the same record. */
 let recentWrites: { base: string | null; replaces: boolean; at: number }[] = [];
 const remember = (base: string | null, replaces = false) => {
@@ -54,7 +72,7 @@ const remember = (base: string | null, replaces = false) => {
 };
 
 const dataOf = (s: ProgressData): ProgressData => ({ read: s.read, solved: s.solved, quiz: s.quiz, bookmarks: s.bookmarks, lastVisit: s.lastVisit });
-const applyUnsaved = (data: ProgressData) => unsaved.reduce((d, change) => change(d), data);
+const applyAll = (data: ProgressData, changes: Change[]) => changes.reduce((d, change) => change(d), data);
 const statusOf = (stored: Stored): StorageStatus => (stored.kind === 'ok' ? (unsaved.length ? 'unsaved' : 'ok') : stored.kind);
 
 const REFUSED: Record<Exclude<StoredKind, 'ok'>, string> = {
@@ -62,14 +80,15 @@ const REFUSED: Record<Exclude<StoredKind, 'ok'>, string> = {
   blocked: 'Your saved progress cannot be read or copied aside, so nothing was changed.',
   unavailable: 'This browser is not allowing storage, so nothing was changed.',
 };
+const BUSY = 'Another tab is still saving, so nothing was changed. Try again.';
 const NO_COPY = 'A safety copy of your current progress could not be saved (browser storage may be full or blocked, or the existing copy is from a newer version), so nothing was changed.';
 
 /** Bring this tab up to date with storage. The browser events at the end call it; exported for tests. */
 export let syncFromStorage: (event?: Pick<StorageEvent, 'key' | 'oldValue' | 'newValue'>) => void;
 
 const initial = readStored();
-// Bring an older record to the current shape straight away, after copying the original.
-const initialSaved = !initial.original || writeStored(initial, initial.data);
+/** Set by the store: write everything that is still waiting, without waiting any longer. */
+let saveNow = () => {};
 
 export const useProgress = create<ProgressState>()((set, get) => {
   /** Show `data`, keeping the old object for any part that has not changed so nothing re-renders needlessly. */
@@ -83,32 +102,55 @@ export const useProgress = create<ProgressState>()((set, get) => {
     if (Object.keys(next).length) set(next);
   };
 
-  const run = (change: Change) => {
+  /** Apply a change to the record as it is stored now, and write it. */
+  const persist = (change: Change) => {
     const stored = readStored();
     if (stored.kind !== 'ok') {
       // The screen still responds, but nothing is written over a record this version must not touch.
       show(change(dataOf(get())), stored.kind);
       return;
     }
-    const latest = applyUnsaved(stored.data);
+    const latest = applyAll(stored.data, unsaved);
     const next = change(latest);
+    // What is still waiting stays on screen.
+    const shown = applyAll(next, waiting);
     if (next === stored.data) {
-      show(next, 'ok');
+      show(shown, 'ok');
     } else if (writeStored(stored, next)) {
       unsaved = [];
       remember(stored.raw);
-      show(next, 'ok');
+      show(shown, 'ok');
     } else {
       if (next !== latest) unsaved.push(change);
-      show(next, 'unsaved');
+      show(shown, 'unsaved');
     }
   };
 
+  const commit = (change: Change) => {
+    const at = waiting.indexOf(change);
+    if (at < 0) return; // already written as the page was closing
+    waiting.splice(at, 1);
+    persist(change);
+  };
+
+  const run = (change: Change) => {
+    const locks = lockManager();
+    if (!locks) return persist(change);
+    show(change(dataOf(get())), get().storageStatus);
+    waiting.push(change);
+    // Still not our turn after a while: save anyway. Losing the change for certain would be worse.
+    latestSave = withWriteLock(locks, () => commit(change)).catch(() => commit(change));
+  };
+
+  saveNow = () => {
+    while (waiting.length) commit(waiting[0]);
+  };
+
   /** Import, restore and reset: the whole record is replaced, and either all of that happens or none of it. */
-  const replaceAll = (data: ProgressData, reason: 'import' | 'restore' | 'reset'): Result => {
+  const replaceNow = (data: ProgressData, reason: 'import' | 'restore' | 'reset'): Result => {
     const stored = readStored();
     if (stored.kind !== 'ok') return { ok: false, error: REFUSED[stored.kind] };
-    const before = applyUnsaved(stored.data);
+    const before = applyAll(stored.data, unsaved);
     const copied = !isEmptyProgress(before);
     if (copied && !saveBackup(reason, before)) return { ok: false, error: NO_COPY };
     // The copy just taken is the one to keep: do not let a migration copy replace it.
@@ -117,13 +159,22 @@ export const useProgress = create<ProgressState>()((set, get) => {
     }
     unsaved = [];
     remember(stored.raw, true);
-    show(data, 'ok');
+    show(applyAll(data, waiting), 'ok');
     return { ok: true };
+  };
+
+  const replaceAll = (data: ProgressData, reason: 'import' | 'restore' | 'reset'): Promise<Result> => {
+    const locks = lockManager();
+    if (!locks) return Promise.resolve(replaceNow(data, reason));
+    const result = withWriteLock(locks, () => replaceNow(data, reason)).catch((): Result => ({ ok: false, error: BUSY }));
+    latestSave = result;
+    return result;
   };
 
   /** Another tab changed storage, or this one may have missed changes. Reading never writes, so tabs cannot loop. */
   syncFromStorage = (event) => {
     if (event && event.key !== STORAGE_KEY && event.key !== null) return;
+    releaseIfSuperseded();
     const stored = readStored();
     if (stored.kind === 'unavailable') return;
     if (stored.kind !== 'ok') {
@@ -135,10 +186,10 @@ export const useProgress = create<ProgressState>()((set, get) => {
     // Deleted or reset elsewhere: changes waiting here must not bring old records back.
     if (isEmptyProgress(stored.data)) unsaved = [];
 
-    // Two tabs can write at the same moment, each without the other's change. The one whose write landed second can
-    // tell: the event shows the other tab started from the same record this one did, yet storage holds this tab's
-    // write. It merges the two. An import or reset made here is not merged: it replaces.
-    let data = stored.data;
+    // Without a lock (an older tab or browser, or a page being closed) two tabs can write at the same moment, each
+    // without the other's change. The one whose write landed second can tell: the event shows the other tab started
+    // from the same record this one did, yet storage holds this tab's write. It merges the two. An import or reset
+    // made here is not merged: it replaces.
     const now = Date.now();
     recentWrites = recentWrites.filter((w) => now - w.at < RACE_WINDOW_MS);
     if (event?.key === STORAGE_KEY && stored.raw !== event.newValue && stored.raw !== event.oldValue) {
@@ -148,20 +199,20 @@ export const useProgress = create<ProgressState>()((set, get) => {
         const base = readRecord(event.oldValue);
         const theirs = readRecord(event.newValue);
         if (base && theirs) {
-          const merged = mergeProgress(base, theirs, data);
-          if (JSON.stringify(merged) !== JSON.stringify(data) && writeStored(stored, merged)) {
-            remember(stored.raw);
-            data = merged;
-          }
+          run((data) => {
+            const merged = mergeProgress(base, theirs, data);
+            return JSON.stringify(merged) === JSON.stringify(data) ? data : merged;
+          });
+          return;
         }
       }
     }
-    show(applyUnsaved(data), statusOf(stored));
+    show(applyAll(applyAll(stored.data, unsaved), waiting), statusOf(stored));
   };
 
   return {
     ...initial.data,
-    storageStatus: initial.kind !== 'ok' ? initial.kind : initialSaved ? 'ok' : 'unsaved',
+    storageStatus: initial.kind,
 
     toggleBookmark: (slug) => {
       // What the learner asked for is decided from what this tab shows, not flipped again on the stored value.
@@ -203,8 +254,28 @@ export const useProgress = create<ProgressState>()((set, get) => {
   };
 });
 
+// Bring an older record to the current shape straight away, after copying the original.
+if (initial.original) {
+  const upgrade = () => {
+    const stored = readStored();
+    if (stored.original && !writeStored(stored, stored.data)) useProgress.setState({ storageStatus: 'unsaved' });
+  };
+  const locks = lockManager();
+  if (locks) latestSave = withWriteLock(locks, upgrade).catch(upgrade);
+  else upgrade();
+}
+
 if (typeof window !== 'undefined') {
   window.addEventListener('storage', (e) => syncFromStorage(e));
   // Pages restored from the back/forward cache missed any events sent while they were frozen.
   window.addEventListener('pageshow', (e) => e.persisted && syncFromStorage());
+  // A page being closed cannot wait its turn: write what is still waiting now.
+  // A page being closed or hidden cannot wait its turn: write what is still waiting now. "hidden" is the last
+  // moment some browsers offer before a tab is discarded, and pagehide does not fire at all in every engine.
+  const saveImmediately = () => {
+    saveNow();
+    releaseMarker();
+  };
+  window.addEventListener('pagehide', saveImmediately);
+  if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && saveImmediately());
 }

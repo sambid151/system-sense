@@ -95,12 +95,41 @@ following never writes, so tabs cannot loop.
 | Resume position | The last one written |
 | Reset, import, restore | Replace the whole record. Other tabs' later actions apply on top, so reset records do not return |
 
-**Writes at the same instant.** localStorage has no transactions. If two tabs write within a few milliseconds, neither
-may see the other. The tab whose write landed on top notices (the other started from the same record) and merges the
-two (`mergeProgress.ts`); an empty record (a reset) wins. This is not a guarantee: in Chrome, with two tabs, about 1%
-of deliberately simultaneous clicks were still lost, and many more with three or four tabs firing together. None were
-lost with actions 10 ms or more apart. Web Locks do not help, because each tab reads a cached copy of localStorage.
-A guarantee would need IndexedDB, which is a storage migration and has not been done.
+### Taking turns (Web Locks)
+
+Where the browser has `navigator.locks` (Chrome and Edge 69+, Firefox 96+, Safari and iOS Safari 15.4+ — "widely
+available" since March 2022 — and only in a secure context, so HTTPS or localhost),
+every write of the progress record happens while holding the exclusive lock `systemsense:progress`: lesson, lab, quiz,
+bookmark and resume changes, import, restore, reset, the upgrade of an old record, and the safety copies taken by all of
+these (`progressLock.ts`).
+
+A lock alone does not work. localStorage has no transactions, and each tab reads a cached copy that can still be behind
+when the lock is granted; neither specification promises otherwise. Locks themselves are shared accurately, so after
+writing, a tab holds a second lock named `systemsense:progress:written:<sequence>:<fingerprint of what it wrote>`. The next
+writer waits until its own copy matches the newest fingerprint before reading. The stored record is not changed by this.
+
+* **Order.** Each change and each replacement asks for the lock on its own, and the browser grants in the order asked.
+  A change made before a reset is erased by it (and is in the safety copy); one made after it survives. Two
+  replacements apply in the order they were asked for, and the earlier result becomes the safety copy.
+* **On screen.** A change appears at once and is saved when its turn comes. Import, restore and reset report success
+  only after they are saved.
+* **Waiting limits.** A tab waits at most 2 s for the lock (another tab may be frozen). After that an ordinary change
+  is saved without it, and a replacement is refused with "Another tab is still saving". It waits at most 1 s for its
+  copy to catch up.
+* **Closing or hiding a tab** releases its locks. Changes still waiting are written immediately, without the lock, on
+  `pagehide` and when the tab becomes hidden (`visibilitychange`). Two events because no single one fires everywhere:
+  in WebKit under automation, closing a tab fires neither, so a change made in the last moments of such a tab, while
+  another tab holds the lock, can be lost.
+
+### Where turns are not taken
+
+* Browsers without Web Locks, and pages served over plain HTTP from a host other than localhost.
+* Tabs still running a build from before this one. A build from before 6A also writes its whole memory over the record.
+* A change written as a tab is closing, or after the 2 s limit.
+* A tab closed within milliseconds of saving, while another saves: the next writer has no fingerprint to wait for.
+
+In these cases a tab whose write landed on top of another's, made from the same record, merges the two
+(`mergeProgress.ts`; an empty record wins). That helps with two tabs but is not a guarantee.
 
 ## Writes that fail
 

@@ -218,7 +218,7 @@ export function DeliveryGuaranteesSim({ onSolve }: SimProps) {
             <div
               key={i}
               title={`Order ${i + 1}: ${r}`}
-              className={`flex aspect-square items-center justify-center rounded-md text-[10px] font-semibold text-white ${r === 'ok' ? 'bg-accent' : r === 'lost' ? 'bg-danger' : 'bg-primary'}`}
+              className={`flex aspect-square items-center justify-center rounded-md text-xs font-semibold text-on-primary ${r === 'ok' ? 'bg-accent-fill' : r === 'lost' ? 'bg-danger-fill' : 'bg-primary-fill'}`}
             >
               {r === 'ok' ? '✓' : r === 'lost' ? '✗' : '2×'}
             </div>
@@ -229,7 +229,7 @@ export function DeliveryGuaranteesSim({ onSolve }: SimProps) {
       )}
       <div className="mt-2 flex gap-4 text-xs text-muted">
         <span><b className="text-accent-strong">✓</b> once</span>
-        <span><b className="text-danger">✗</b> lost</span>
+        <span><b className="text-danger-text">✗</b> lost</span>
         <span><b className="text-primary">2×</b> duplicate effect</span>
       </div>
       <Outcome>
@@ -296,7 +296,7 @@ export function PartitionedLogSim({ onSolve }: SimProps) {
         {assigned.map((ps, c) => (
           <div key={c} className="flex items-center gap-2">
             <Bar label={`Consumer ${c + 1}`} value={loads[c]} max={CONSUMER_CAPACITY * 2} tone={loads[c] > CONSUMER_CAPACITY ? 'danger' : ps.length ? 'accent' : 'warn'} suffix="/s" />
-            <span className="w-28 shrink-0 truncate font-mono text-[11px] text-muted">{ps.length ? ps.map((p) => `p${p}`).join(' ') : 'idle'}</span>
+            <span className="w-28 shrink-0 truncate font-mono text-xs text-muted">{ps.length ? ps.map((p) => `p${p}`).join(' ') : 'idle'}</span>
           </div>
         ))}
       </div>

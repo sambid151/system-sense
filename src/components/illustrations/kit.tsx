@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react';
+import { ScrollableDiagram } from '../ScrollableDiagram';
 
 /** Shared frame and figures for the lesson illustrations. Canvas is 800 wide. */
 
@@ -12,23 +13,22 @@ export function IllustrationFrame({ label, caption, height = 460, children }: { 
       <div className="flex justify-end border-b border-line bg-surface-2 p-2">
         <div className="flex gap-1" role="group" aria-label="Labels">
           {[false, true].map((v) => (
-            <button key={String(v)} type="button" aria-pressed={technical === v} onClick={() => setTechnical(v)} className={`rounded-lg border px-3 py-1 text-xs font-semibold ${technical === v ? 'border-primary bg-primary text-white' : 'border-line bg-surface text-ink'}`}>
+            <button key={String(v)} type="button" aria-pressed={technical === v} onClick={() => setTechnical(v)} className={`rounded-lg border px-3 py-1 text-xs font-semibold ${technical === v ? 'border-primary bg-primary-fill text-on-primary' : 'border-line bg-surface text-ink'}`}>
               {v ? 'System labels' : 'Everyday labels'}
             </button>
           ))}
         </div>
       </div>
-      <div className="max-sm:overflow-x-auto">
-        <svg viewBox={`0 0 800 ${height}`} className="block w-full max-sm:min-w-[620px]" role="img" aria-label={label}>
+      <ScrollableDiagram label={label} hint="Scrolls sideways to see all of the picture.">
+        <svg viewBox={`0 0 800 ${height}`} className="block w-full min-w-[820px]" role="img" aria-label={label}>
           <rect width="800" height={height} fill="var(--surface)" />
           {Array.from({ length: Math.ceil(height / 100) }, (_, i) => (
             <path key={i} d={`M0 ${i * 100 + 50} H800`} stroke="var(--border)" />
           ))}
           {children(t)}
         </svg>
-      </div>
+      </ScrollableDiagram>
       <figcaption className="border-t border-line bg-surface-2 px-4 py-2.5 text-sm text-muted">
-        <span className="mb-1 block font-semibold text-primary sm:hidden">Swipe the picture to see all of it →</span>
         {caption}
       </figcaption>
     </figure>

@@ -58,9 +58,9 @@ export function QuorumSim({ onSolve }: SimProps) {
         {Array.from({ length: n }, (_, i) => {
           const isDown = i >= n - down;
           return (
-            <div key={i} className={`flex size-16 flex-col items-center justify-center rounded-2xl border-2 text-xs font-semibold ${isDown ? 'border-danger/40 bg-danger/10 text-danger' : 'border-accent/40 bg-accent-soft text-accent-strong'}`}>
+            <div key={i} className={`flex size-16 flex-col items-center justify-center rounded-2xl border-2 text-xs font-semibold ${isDown ? 'border-danger/40 bg-danger/10 text-danger-text' : 'border-accent/40 bg-accent-soft text-accent-strong'}`}>
               <span>R{i + 1}</span>
-              <span className="text-[10px] font-medium">{isDown ? 'down' : 'up'}</span>
+              <span className="text-xs font-medium">{isDown ? 'down' : 'up'}</span>
             </div>
           );
         })}

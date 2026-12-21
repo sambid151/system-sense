@@ -138,7 +138,7 @@ export function DnsFailoverSim({ onSolve }: SimProps) {
       <svg viewBox="0 0 600 130" className="w-full rounded-xl bg-surface-2" preserveAspectRatio="none" role="img" aria-label="Share of users moved over time">
         <line x1={(90 / maxT) * 600} x2={(90 / maxT) * 600} y1={0} y2={120} stroke="var(--accent)" strokeDasharray="4 4" />
         <polyline fill="none" stroke="var(--primary)" strokeWidth={2.5} points={r.curve.map((c) => `${(c.t / maxT) * 600},${115 - c.moved * 105}`).join(' ')} />
-        <text x={(90 / maxT) * 600 + 4} y={12} className="fill-[var(--accent-strong)] text-[10px]">90 s target</text>
+        <text x={(90 / maxT) * 600 + 4} y={12} className="fill-[var(--accent-strong)] text-xs">90 s target</text>
       </svg>
       <p className="mt-1 text-xs text-muted">Share of users sent to the healthy region, over {Math.round(maxT)} s.</p>
       <Outcome>
@@ -238,14 +238,14 @@ export function ConnectionsHolSim({ onSolve }: SimProps) {
       <div className="space-y-1">
         {r.fetches.map((f) => (
           <div key={f.name} className="flex items-center gap-2">
-            <span className={`w-24 shrink-0 truncate font-mono text-[11px] ${f.critical ? 'text-ink' : 'text-muted'}`}>{f.name}</span>
+            <span className={`w-24 shrink-0 truncate font-mono text-xs ${f.critical ? 'text-ink' : 'text-muted'}`}>{f.name}</span>
             <div className="relative h-4 flex-1 rounded bg-surface-2">
               <div
                 className={`absolute h-4 rounded ${f.stalled ? 'bg-danger' : f.critical ? 'bg-primary' : 'bg-muted/50'}`}
                 style={{ left: `${(f.start / total) * 100}%`, width: `${Math.max(1, ((f.end - f.start) / total) * 100)}%` }}
               />
             </div>
-            <span className="w-14 shrink-0 text-right font-mono text-[10px] text-muted">{f.end} ms</span>
+            <span className="w-14 shrink-0 text-right font-mono text-xs text-muted">{f.end} ms</span>
           </div>
         ))}
       </div>

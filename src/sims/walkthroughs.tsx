@@ -233,8 +233,8 @@ export function ChatDeliverySim({ onSolve }: SimProps) {
           <p className="text-center text-xs text-muted">Bob’s screen</p>
           {r.shown.map((seq, i) => (
             <div key={i} className="flex">
-              <span className="rounded-2xl rounded-bl-sm bg-primary px-3 py-1.5 text-sm text-white">
-                {r.messages[seq]} <span className="text-[10px] opacity-70">#{seq + 1}</span>
+              <span className="rounded-2xl rounded-bl-sm bg-primary-fill px-3 py-1.5 text-sm text-on-primary">
+                {r.messages[seq]} <span className="text-xs opacity-70">#{seq + 1}</span>
               </span>
             </div>
           ))}

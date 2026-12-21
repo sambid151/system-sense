@@ -1,11 +1,13 @@
 import { useMemo } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
+import { usePageTitle } from '../lib/pageTitle';
 import { Lightbulb, Search } from 'lucide-react';
 import { GLOSSARY } from '../data/glossary';
 import { CONCEPT_BY_SLUG } from '../data/catalog';
 import { EmptyState } from '../components/ui';
 
 export function Glossary() {
+  usePageTitle('Glossary');
   const [params, setParams] = useSearchParams();
   const q = params.get('q') ?? '';
   const filtered = useMemo(() => {
@@ -58,7 +60,7 @@ export function Glossary() {
                         )}
                         {concept && (
                           <dd className="mt-1.5 text-xs">
-                            <Link to={`/learn/${concept.moduleSlug}/${concept.slug}`} className="font-medium text-primary hover:underline">Lesson: {concept.title} →</Link>
+                            <Link to={`/learn/${concept.moduleSlug}/${concept.slug}`} className="inline-flex min-h-8 items-center font-medium text-primary hover:underline">Lesson: {concept.title} →</Link>
                           </dd>
                         )}
                       </div>

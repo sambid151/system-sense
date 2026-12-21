@@ -1,9 +1,9 @@
-import { conceptStatus } from './progress';
+import { conceptStatus, type QuizRecord } from './progressData';
 
 export interface ProgressSnapshot {
   read: Record<string, number>;
   solved: Record<string, number>;
-  quiz: Record<string, { correct: number; total: number }>;
+  quiz: Record<string, QuizRecord>;
 }
 
 interface ConceptRef {

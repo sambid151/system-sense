@@ -4,7 +4,7 @@ import { RichText } from '../RichText';
 
 export function Section({ id, icon: Icon, title, children }: { id?: string; icon: LucideIcon; title: string; children: ReactNode }) {
   return (
-    <section id={id} className="scroll-mt-24 space-y-4" aria-label={title}>
+    <section id={id} className="scroll-mt-32 space-y-4 lg:scroll-mt-24" aria-label={title}>
       <h2 className="flex items-center gap-2 text-xl font-bold text-ink">
         <Icon className="size-5 text-primary" aria-hidden /> {title}
       </h2>

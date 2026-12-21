@@ -5,6 +5,7 @@ import { conceptsForModule } from '../data/catalog';
 import { ConceptCard } from '../components/ConceptCard';
 import { ModuleIcon } from '../components/ModuleIcon';
 import { ProgressRing } from '../components/ui';
+import { usePageTitle } from '../lib/pageTitle';
 import { useOverallProgress } from '../store/useOverallProgress';
 import { NotFound } from './NotFound';
 
@@ -13,12 +14,13 @@ export function ModulePage() {
   const m = MODULE_BY_SLUG[moduleSlug];
   const concepts = conceptsForModule(moduleSlug);
   const progress = useOverallProgress(concepts.map((c) => c.slug));
+  usePageTitle(m ? m.title : 'Page not found');
   if (!m) return <NotFound />;
   const next = MODULES.find((x) => x.number === m.number + 1);
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6">
-      <Link to="/curriculum" className="inline-flex items-center gap-1 text-sm text-muted hover:text-primary">
+      <Link to="/curriculum" className="inline-flex min-h-8 items-center gap-1 text-sm text-muted hover:text-primary">
         <ArrowLeft className="size-4" /> Curriculum
       </Link>
       <header className="mt-4 mb-8 flex flex-wrap items-center gap-5">

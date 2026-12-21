@@ -1,6 +1,5 @@
 import type { ComponentType, ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { useShallow } from 'zustand/react/shallow';
 import { ArrowRight, BookOpen, Clock, FlaskConical, Lightbulb, ListChecks, Wrench } from 'lucide-react';
 import { MODULES, MODULE_BY_SLUG } from '../data/modules';
 import { CONCEPTS, CONCEPT_BY_SLUG, conceptsForModule } from '../data/catalog';
@@ -8,9 +7,14 @@ import { SIMS } from '../sims/registry';
 import { ModuleIcon } from '../components/ModuleIcon';
 import { ButtonLink, Card, LevelBadge, ProgressRing, SectionHeading } from '../components/ui';
 import { CheckoutLanesScene, QueueScene, ReplicationScene, ScalingScene } from '../components/illustrations/homeIllustrations';
-import { useProgress } from '../store/progress';
+import { ContinueCard, describeContinue, RecommendationList } from '../components/progress/NextSteps';
+import { sectionLabel } from '../components/lesson/RichLessonBody';
+import { lessonPath } from '../lib/lessonPath';
+import { usePageTitle } from '../lib/pageTitle';
+import { continueLearning, recommendations } from '../store/learning';
+import { useLearning } from '../store/useLearning';
 import { useOverallProgress } from '../store/useOverallProgress';
-import { labProgress, nextLesson } from '../store/summary';
+import { labProgress } from '../store/summary';
 
 const STEPS = [
   { icon: Lightbulb, title: 'Real-life analogy', text: 'Start with a scene you already know: checkout lanes, a cloakroom, a group chat.' },
@@ -59,13 +63,16 @@ const PATHS: { module: string; Scene: ComponentType; text: string; concepts: [sl
   },
 ];
 
-const lessonPath = (c: { moduleSlug: string; slug: string }) => `/learn/${c.moduleSlug}/${c.slug}`;
-
 export function Home() {
+  usePageTitle();
   const overall = useOverallProgress();
-  const state = useProgress(useShallow((s) => ({ read: s.read, solved: s.solved, quiz: s.quiz })));
+  const state = useLearning();
   const labs = labProgress(state.solved, SIM_IDS);
-  const resume = nextLesson(state, CONCEPTS);
+  const target = continueLearning(state, CONCEPTS);
+  const resume = target.concept;
+  const go = describeContinue(target);
+  const steps = recommendations(state, CONCEPTS, { limit: 3, exclude: [resume.slug] });
+  const where = target.kind === 'resume' ? sectionLabel(target.section) : null;
 
   return (
     <>
@@ -84,14 +91,22 @@ export function Home() {
               {CONCEPTS.length} concepts, each explained with a real-life analogy and checked with a quiz. {SIMS.length} hands-on labs and a system builder run in your browser.
             </p>
             <div className="mt-8 flex flex-col gap-2.5 sm:flex-row sm:flex-wrap">
-              <HeroLink to={lessonPath(resume)} primary>
-                {overall.started ? 'Continue learning' : 'Start learning'} <ArrowRight className="size-4" aria-hidden />
+              <HeroLink to={go.to} primary>
+                {go.action} <ArrowRight className="size-4" aria-hidden />
               </HeroLink>
               <HeroLink to="/curriculum">Browse the curriculum</HeroLink>
               <HeroLink to="/playground">Open a lab</HeroLink>
             </div>
             <p className="mt-4 text-sm text-muted">
-              {overall.started ? 'Picks up at' : 'Begins with'} <Link to={lessonPath(resume)} className="font-medium text-primary hover:underline">{resume.title}</Link>
+              {target.kind === 'complete' ? (
+                'You have finished every lesson.'
+              ) : (
+                <>
+                  {target.kind === 'start' ? 'Begins with' : target.kind === 'next' ? 'Up next:' : 'Picks up at'}{' '}
+                  <Link to={go.to} className="font-medium text-primary hover:underline">{resume.title}</Link>
+                  {where && <span> · {where}</span>}
+                </>
+              )}
             </p>
             <dl className="mt-8 grid max-w-md grid-cols-3 gap-3 border-t border-line pt-6">
               {[
@@ -110,6 +125,30 @@ export function Home() {
           <FeaturedLesson resumeSlug={resume.slug} done={overall.done} total={overall.total} fraction={overall.fraction} labs={labs} />
         </div>
       </section>
+
+      {target.kind !== 'start' && (
+        <section className="border-b border-line bg-surface-2/60">
+          <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6">
+            <SectionHeading eyebrow="Your next steps" title="Pick up where you left off">
+              Suggested from your own results: unfinished labs and quizzes, and anything you did not score full marks on.
+            </SectionHeading>
+            <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
+              <ContinueCard target={target} />
+              <Card className="p-5">
+                <h3 className="font-semibold text-ink">Recommended next</h3>
+                {steps.length > 0 ? (
+                  <div className="mt-3"><RecommendationList items={steps} /></div>
+                ) : (
+                  <p className="mt-1 text-sm text-muted">
+                    {target.kind === 'complete' ? 'Nothing left to suggest: every lesson, lab and quiz is done.' : 'Nothing else to suggest yet. Finish the lesson you are on and your next steps will appear here.'}
+                  </p>
+                )}
+                <p className="mt-4 text-sm"><Link to="/progress" className="inline-flex min-h-8 items-center font-medium text-primary hover:underline">See all of your progress</Link></p>
+              </Card>
+            </div>
+          </div>
+        </section>
+      )}
 
       <section className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:py-16">
         <SectionHeading eyebrow="Explore next" title="Three places to start">
@@ -176,7 +215,7 @@ export function Home() {
 /** Hero button: full width and 48px tall on phones, so it is easy to tap. */
 function HeroLink({ to, primary, children }: { to: string; primary?: boolean; children: ReactNode }) {
   const tone = primary
-    ? 'bg-primary text-white shadow-[0_8px_20px_-8px_rgb(124_58_237/0.6)] hover:bg-primary-strong'
+    ? 'bg-primary-fill text-on-primary shadow-[0_8px_20px_-8px_rgb(124_58_237/0.6)] hover:bg-primary-fill-hover'
     : 'border border-line bg-surface text-ink hover:border-primary hover:text-primary';
   return (
     <Link to={to} className={`inline-flex min-h-12 items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold transition sm:min-h-11 xl:px-5 ${tone}`}>
@@ -221,7 +260,7 @@ function FeaturedLesson({ resumeSlug, done, total, fraction, labs }: FeaturedPro
 
       <div className="px-5 py-4 sm:px-6">
         <p className="line-clamp-2 text-sm leading-relaxed text-ink/85">{c.analogy.story}</p>
-        <p className="mt-3 text-[11px] font-semibold tracking-wider text-muted uppercase">In the system</p>
+        <p className="mt-3 text-xs font-semibold tracking-wider text-muted uppercase">In the system</p>
         <ul className="mt-1.5 grid gap-1 text-[13px]">
           {c.analogy.mapping.slice(0, 3).map(([a, b]) => (
             <li key={a} className="grid grid-cols-[minmax(0,1.4fr)_auto_minmax(0,1fr)] items-center gap-2">
@@ -241,7 +280,7 @@ function FeaturedLesson({ resumeSlug, done, total, fraction, labs }: FeaturedPro
             <p className="text-muted">{labs.done} of {labs.total} labs solved</p>
           </div>
         </div>
-        <Link to={lessonPath(c)} className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-primary-soft px-4 text-sm font-semibold text-primary transition hover:bg-primary hover:text-white">
+        <Link to={lessonPath(c)} className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-primary-soft px-4 text-sm font-semibold text-primary transition hover:bg-primary-fill hover:text-on-primary">
           Open lesson <ArrowRight className="size-4" aria-hidden />
         </Link>
       </div>
@@ -265,7 +304,7 @@ function PathCard({ module, Scene, text, concepts }: (typeof PATHS)[number]) {
             const c = CONCEPT_BY_SLUG[slug];
             return (
               <li key={slug}>
-                <Link to={lessonPath(c)} className="inline-block rounded-full border border-line bg-surface px-3 py-1 text-xs font-medium text-ink transition hover:border-accent hover:text-accent-strong">
+                <Link to={lessonPath(c)} className="inline-flex min-h-8 items-center rounded-full border border-line bg-surface px-3 py-1 text-xs font-medium text-ink transition hover:border-accent hover:text-accent-strong">
                   {label}
                 </Link>
               </li>

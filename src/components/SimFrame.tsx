@@ -13,7 +13,7 @@ class SimErrorBoundary extends Component<{ children: ReactNode }, { error: Error
     if (this.state.error)
       return (
         <div className="flex items-start gap-3 rounded-2xl border border-danger/30 bg-danger/5 p-5 text-sm">
-          <AlertTriangle className="size-5 shrink-0 text-danger" aria-hidden />
+          <AlertTriangle className="size-5 shrink-0 text-danger-text" aria-hidden />
           <div>
             <p className="font-semibold text-ink">This simulation hit an error.</p>
             <p className="mt-1 text-muted">{this.state.error.message}</p>
@@ -43,7 +43,7 @@ export function SimFrame({ simId }: { simId: string }) {
   const entry = SIM_BY_ID[simId];
   const markSolved = useProgress((s) => s.markSolved);
   const onSolve = useCallback(() => markSolved(simId), [markSolved, simId]);
-  if (!entry) return <p className="text-sm text-danger">Unknown simulation: {simId}</p>;
+  if (!entry) return <p className="text-sm text-danger-text">Unknown simulation: {simId}</p>;
   const Sim = entry.component;
   return (
     <SimErrorBoundary>

@@ -28,6 +28,11 @@ const TOC = [
   entry('takeaways', 'Key takeaways'),
 ];
 
+/** Display name of a lesson section id, or null for an id this version does not have. */
+export function sectionLabel(id: string | null): string | null {
+  return TOC.find((t) => t.id === id)?.label ?? null;
+}
+
 export function tocFor(simId?: string): TocEntry[] {
   return TOC.filter((t) => t.kind !== 'sim' || simId);
 }

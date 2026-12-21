@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { CheckCircle2, Pause, Play, RotateCcw, Target } from 'lucide-react';
+import { onRadioGroupKeyDown, radioTabIndex } from '../lib/radioGroup';
 
 /** Runs `fn` every `ms` while `running` is true. Always calls the latest `fn`. */
 export function useTicker(fn: () => void, ms: number, running: boolean) {
@@ -49,8 +50,8 @@ export interface MetricItem {
 
 const toneClass: Record<Tone, string> = {
   good: 'text-accent-strong',
-  bad: 'text-danger',
-  warn: 'text-warn',
+  bad: 'text-danger-text',
+  warn: 'text-warn-text',
   neutral: 'text-ink',
 };
 
@@ -90,7 +91,7 @@ export function SimShell({ challenge, solved, controls, metrics, children, runni
             <button
               type="button"
               onClick={onToggle}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3 py-1.5 text-sm font-medium text-white transition hover:bg-primary-strong"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-primary-fill px-3 py-1.5 max-sm:min-h-11 text-sm font-medium text-on-primary transition hover:bg-primary-fill-hover"
             >
               {running ? <Pause className="size-4" /> : <Play className="size-4" />}
               {running ? 'Pause' : 'Run'}
@@ -100,7 +101,7 @@ export function SimShell({ challenge, solved, controls, metrics, children, runni
             <button
               type="button"
               onClick={onReset}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface px-3 py-1.5 text-sm font-medium text-ink transition hover:border-primary"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface px-3 py-1.5 max-sm:min-h-11 text-sm font-medium text-ink transition hover:border-primary"
             >
               <RotateCcw className="size-4" /> Reset
             </button>
@@ -116,7 +117,7 @@ export function SimShell({ challenge, solved, controls, metrics, children, runni
             <dl className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
               {metrics.map((m) => (
                 <div key={m.label} className="rounded-xl border border-line bg-surface-2 px-3 py-2">
-                  <dt className="text-[11px] font-medium tracking-wide text-muted uppercase">{m.label}</dt>
+                  <dt className="text-xs font-medium tracking-wide text-muted uppercase">{m.label}</dt>
                   <dd className={`font-mono text-lg font-semibold tabular-nums ${toneClass[m.tone ?? 'neutral']}`}>{m.value}</dd>
                 </div>
               ))}
@@ -170,17 +171,18 @@ export function Segmented<T extends string>({ label, value, options, onChange }:
   return (
     <div>
       <p className="mb-1.5 text-sm font-medium text-ink">{label}</p>
-      <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label={label}>
-        {options.map((o) => (
+      <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label={label} onKeyDown={onRadioGroupKeyDown}>
+        {options.map((o, i) => (
           <button
             key={o.value}
             type="button"
             role="radio"
             aria-checked={value === o.value}
+            tabIndex={radioTabIndex(i, options.findIndex((x) => x.value === value))}
             onClick={() => onChange(o.value)}
-            className={`rounded-lg border px-2.5 py-1 text-xs font-medium transition ${
+            className={`min-h-8 rounded-lg border px-3 py-1 text-xs font-medium transition max-sm:min-h-11 ${
               value === o.value
-                ? 'border-primary bg-primary text-white'
+                ? 'border-primary bg-primary-fill text-on-primary'
                 : 'border-line bg-surface text-ink hover:border-primary'
             }`}
           >
@@ -207,9 +209,9 @@ export function Toggle({ label, checked, onChange, description }: ToggleProps) {
         role="switch"
         aria-checked={checked}
         onClick={() => onChange(!checked)}
-        className={`relative mt-0.5 h-5 w-9 shrink-0 rounded-full transition ${checked ? 'bg-accent' : 'bg-line'}`}
+        className={`relative h-6 w-11 shrink-0 rounded-full transition ${checked ? 'bg-accent-fill' : 'bg-line'}`}
       >
-        <span className={`absolute top-0.5 size-4 rounded-full bg-white shadow transition-all ${checked ? 'left-[18px]' : 'left-0.5'}`} />
+        <span className={`absolute top-0.5 size-5 rounded-full bg-white shadow transition-all ${checked ? 'left-[22px]' : 'left-0.5'}`} />
       </button>
       <span>
         <span className="block text-sm font-medium text-ink">{label}</span>
@@ -231,16 +233,16 @@ export function Outcome({ children }: { children: ReactNode }) {
 
 export function ActionButton({ children, onClick, disabled, variant = 'primary' }: { children: ReactNode; onClick: () => void; disabled?: boolean; variant?: 'primary' | 'secondary' | 'danger' }) {
   const styles = {
-    primary: 'bg-primary text-white hover:bg-primary-strong',
+    primary: 'bg-primary-fill text-on-primary hover:bg-primary-fill-hover',
     secondary: 'border border-line bg-surface text-ink hover:border-primary',
-    danger: 'border border-danger/40 bg-danger/10 text-danger hover:bg-danger/20',
+    danger: 'border border-danger/40 bg-danger/10 text-danger-text hover:bg-danger/20',
   }[variant];
   return (
     <button
       type="button"
       disabled={disabled}
       onClick={onClick}
-      className={`inline-flex w-full items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-40 ${styles}`}
+      className={`inline-flex w-full items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium transition max-sm:min-h-11 disabled:cursor-not-allowed disabled:opacity-40 ${styles}`}
     >
       {children}
     </button>

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { ScrollableDiagram } from '../ScrollableDiagram';
 
 /** Flat isometric-style supermarket. Numbers 1-5 match the mapping table of the load balancing lesson. */
 
@@ -65,14 +66,14 @@ export function SupermarketIllustration() {
       <div className="flex justify-end border-b border-line bg-surface-2 p-2">
         <div className="flex gap-1" role="group" aria-label="Labels">
           {[false, true].map((v) => (
-            <button key={String(v)} type="button" aria-pressed={technical === v} onClick={() => setTechnical(v)} className={`rounded-lg border px-3 py-1 text-xs font-semibold ${technical === v ? 'border-primary bg-primary text-white' : 'border-line bg-surface text-ink'}`}>
+            <button key={String(v)} type="button" aria-pressed={technical === v} onClick={() => setTechnical(v)} className={`rounded-lg border px-3 py-1 text-xs font-semibold ${technical === v ? 'border-primary bg-primary-fill text-on-primary' : 'border-line bg-surface text-ink'}`}>
               {v ? 'System labels' : 'Everyday labels'}
             </button>
           ))}
         </div>
       </div>
-      <div className="max-sm:overflow-x-auto">
-      <svg viewBox="0 0 800 500" className="block w-full max-sm:min-w-[620px]" role="img" aria-label="A supermarket: shoppers enter, a floor manager directs them to open checkout counters, one counter is busy and one is closed.">
+      <ScrollableDiagram label="Supermarket checkout lanes" hint="Scrolls sideways to see all of the picture.">
+      <svg viewBox="0 0 800 500" className="block w-full min-w-[820px]" role="img" aria-label="A supermarket: shoppers enter, a floor manager directs them to open checkout counters, one counter is busy and one is closed.">
         <rect width="800" height="500" fill="var(--surface)" />
         {Array.from({ length: 9 }, (_, i) => (
           <path key={i} d={`M${i * 110 - 180} 500 L${i * 110 + 140} 0`} stroke="var(--border)" strokeWidth="1" />
@@ -142,9 +143,8 @@ export function SupermarketIllustration() {
         <Badge x={578} y={396} n={5} />
         <text x="500" y="238" textAnchor="middle" fontSize="13" fill="var(--warn)" fontWeight="700">{t('Long queue', 'High load')}</text>
       </svg>
-      </div>
+      </ScrollableDiagram>
       <figcaption className="border-t border-line bg-surface-2 px-4 py-2.5 text-sm text-muted">
-        <span className="mb-1 block font-semibold text-primary sm:hidden">Swipe the picture to see the counters →</span>
         The manager (3) sends each shopper (1) to an open counter (2), eases off the busy one (4), and sends nobody to the closed one (5).
       </figcaption>
     </figure>

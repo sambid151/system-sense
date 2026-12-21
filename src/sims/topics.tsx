@@ -122,7 +122,7 @@ export function CapSim({ onSolve }: SimProps) {
       <p className="mb-3 font-medium text-ink">{current.text}</p>
       <div className="flex items-center justify-center gap-3 text-center text-sm font-semibold text-ink">
         <div className="rounded-xl border-2 border-primary bg-primary-soft px-4 py-3">Region A</div>
-        <span className="text-xl text-danger" aria-label="connection cut">✂</span>
+        <span className="text-xl text-danger-text" aria-label="connection cut">✂</span>
         <div className="rounded-xl border-2 border-primary bg-primary-soft px-4 py-3">Region B</div>
       </div>
       <Outcome>{picked === null ? 'Neither region can hear the other. What should a request do?' : `${picked === current.answer ? 'Good choice. ' : 'That is risky here. '}${current.why}`}</Outcome>
@@ -135,7 +135,7 @@ export function DeadLetterSim({ onSolve }: SimProps) {
   const [dlq, setDlq] = useState(false);
   const r = useMemo(() => runDlq(max, dlq), [max, dlq]);
   const solved = useChallenge(r.blockedAt === null && r.lost === 0 && r.processed === 18, onSolve);
-  const color = { ok: 'bg-accent', dead: 'bg-warn', lost: 'bg-danger', waiting: 'bg-line' };
+  const color = { ok: 'bg-accent-fill text-on-primary', dead: 'bg-warn-fill text-on-primary', lost: 'bg-danger-fill text-on-primary', waiting: 'bg-line text-ink' };
 
   return (
     <SimShell
@@ -157,7 +157,7 @@ export function DeadLetterSim({ onSolve }: SimProps) {
     >
       <div className="grid grid-cols-10 gap-1.5">
         {r.status.map((s, i) => (
-          <div key={i} title={`Message ${i + 1}: ${s}`} className={`flex aspect-square items-center justify-center rounded-md text-xs font-semibold text-white ${color[s]}`}>
+          <div key={i} title={`Message ${i + 1}: ${s}`} className={`flex aspect-square items-center justify-center rounded-md text-xs font-semibold ${color[s]}`}>
             {i + 1}
           </div>
         ))}

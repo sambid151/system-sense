@@ -59,9 +59,9 @@ export function PercentilesSim({ onSolve }: SimProps) {
       <div className="flex h-44 items-end gap-1.5 rounded-xl bg-surface-2 p-3">
         {buckets.map((b) => (
           <div key={b.label} className="flex h-full flex-1 flex-col items-center justify-end gap-1">
-            <span className="font-mono text-[9px] text-muted">{b.count}</span>
+            <span className="font-mono text-xs text-muted">{b.count}</span>
             <div className={`w-full rounded-t ${Number(b.label) >= 300 ? 'bg-danger' : 'bg-primary'}`} style={{ height: `${(b.count / maxCount) * 100}%`, minHeight: b.count ? 3 : 0 }} />
-            <span className="text-[9px] text-muted">{b.label}</span>
+            <span className="text-xs text-muted">{b.label}</span>
           </div>
         ))}
       </div>
@@ -176,7 +176,7 @@ export function TracingSim({ onSolve }: SimProps) {
                   style={{ left: `${(s.start / total) * 100}%`, width: `${Math.max(0.8, (s.duration / total) * 100)}%` }}
                 />
               </span>
-              <span className="w-14 shrink-0 text-right font-mono text-[11px] text-muted">{s.duration} ms</span>
+              <span className="w-14 shrink-0 text-right font-mono text-xs text-muted">{s.duration} ms</span>
             </button>
           );
         })}
@@ -278,7 +278,7 @@ export function SloBurnSim({ onSolve }: SimProps) {
         {firing.map((f, m) => (f && m % 3 === 0 ? <rect key={m} x={x(m)} y={0} width={1.5} height={115} fill="var(--danger)" opacity={0.35} /> : null))}
         <polyline fill="none" stroke="var(--primary)" strokeWidth={1.5} points={DAY_ERRORS.map((e, m) => `${x(m)},${y(e)}`).join(' ')} />
         {SLO_EVENTS.map((e) => (
-          <text key={e.name} x={x(e.from) + 2} y={125} className="fill-[var(--muted)] text-[9px]">{e.name}</text>
+          <text key={e.name} x={x(e.from) + 2} y={125} className="fill-[var(--muted)] text-xs">{e.name}</text>
         ))}
       </svg>
       <p className="mt-1 text-xs text-muted">Purple: error rate across 24 hours (square-root scale). Red: minutes when the alert is firing.</p>

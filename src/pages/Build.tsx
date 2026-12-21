@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, ArrowDown, CheckCircle2, CircleDollarSign, Gauge, ShieldAlert, Trophy, XCircle } from 'lucide-react';
 import { evaluate, PRICES, SCENARIOS, STARTER_DESIGN, cacheHitRatio, type Design } from '../lib/buildModel';
+import { usePageTitle } from '../lib/pageTitle';
 import { Slider, Toggle } from '../sims/kit';
 import { Card } from '../components/ui';
 import { useProgress } from '../store/progress';
@@ -12,6 +13,7 @@ function utilTone(u: number) {
 }
 
 export function Build() {
+  usePageTitle('Build a system');
   const [scenarioId, setScenarioId] = useState(SCENARIOS[0].id);
   const [design, setDesign] = useState<Design>(STARTER_DESIGN);
   const scenario = SCENARIOS.find((s) => s.id === scenarioId)!;
@@ -124,7 +126,7 @@ function Goal({ icon: Icon, label, value, target, ok }: { icon: typeof Gauge; la
     <div className={`rounded-2xl border p-4 ${ok ? 'border-accent/40 bg-accent-soft' : 'border-line bg-surface'}`}>
       <p className="flex items-center gap-1.5 text-xs font-medium tracking-wide text-muted uppercase"><Icon className="size-3.5" aria-hidden /> {label}</p>
       <p className="mt-1 flex items-center gap-2 font-mono text-xl font-semibold text-ink">
-        {value} {ok ? <CheckCircle2 className="size-4 text-accent-strong" aria-label="goal met" /> : <XCircle className="size-4 text-danger" aria-label="goal not met" />}
+        {value} {ok ? <CheckCircle2 className="size-4 text-accent-strong" aria-label="goal met" /> : <XCircle className="size-4 text-danger-text" aria-label="goal not met" />}
       </p>
       <p className="text-xs text-muted">Goal: {target}</p>
     </div>

@@ -6,7 +6,7 @@ import { runTcp, tcpSolved, TCP_CAPACITY, TCP_LOST, TCP_PACKETS, TCP_RTT, TCP_TA
 const CELL: Record<PacketState, { className: string; label: string }> = {
   'first-try': { className: 'border-accent/40 bg-accent-soft text-ink', label: 'arrived first time' },
   resent: { className: 'border-warn bg-warn/20 text-ink', label: 'sent again' },
-  missing: { className: 'border-danger border-dashed bg-danger/10 text-danger', label: 'never arrived' },
+  missing: { className: 'border-danger border-dashed bg-danger/10 text-danger-text', label: 'never arrived' },
 };
 
 function explain(mode: TcpMode, size: number, loss: boolean, r: TcpResult) {
@@ -59,7 +59,7 @@ export function TcpLossSim({ onSolve }: SimProps) {
     >
       <ul className="grid grid-cols-8 gap-1 sm:grid-cols-12" aria-label="Packets at the receiver">
         {r.packets.map((state, i) => (
-          <li key={i} className={`rounded-md border py-1 text-center font-mono text-[11px] ${CELL[state].className}`} title={`Packet ${i + 1}: ${CELL[state].label}`}>
+          <li key={i} className={`rounded-md border py-1 text-center font-mono text-xs ${CELL[state].className}`} title={`Packet ${i + 1}: ${CELL[state].label}`}>
             {i + 1}
           </li>
         ))}

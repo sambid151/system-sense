@@ -99,7 +99,7 @@ export function RateLimiterSim({ onSolve }: SimProps) {
         {[0, 1, 2, 3, 4].map((s) => (
           <g key={s}>
             <line x1={20 + s * 140} x2={20 + s * 140} y1={10} y2={95} stroke="var(--border)" />
-            <text x={20 + s * 140} y={107} textAnchor="middle" className="fill-[var(--muted)] text-[10px]">{s}s</text>
+            <text x={20 + s * 140} y={107} textAnchor="middle" className="fill-[var(--muted)] text-xs">{s}s</text>
           </g>
         ))}
         {LIMITER_TRAFFIC.map((r, i) => {
@@ -115,8 +115,8 @@ export function RateLimiterSim({ onSolve }: SimProps) {
             />
           );
         })}
-        <text x={590} y={33} textAnchor="end" className="fill-[var(--muted)] text-[10px]">steady</text>
-        <text x={590} y={70} textAnchor="end" className="fill-[var(--muted)] text-[10px]">burst</text>
+        <text x={590} y={33} textAnchor="end" className="fill-[var(--muted)] text-xs">steady</text>
+        <text x={590} y={70} textAnchor="end" className="fill-[var(--muted)] text-xs">burst</text>
       </svg>
       <p className="mt-1 text-xs text-muted">Green: allowed. Red: rejected.</p>
       <Outcome>

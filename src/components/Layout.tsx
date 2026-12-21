@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { Menu, Moon, Search, Sun, X } from 'lucide-react';
 import { useTheme } from '../store/theme';
@@ -16,7 +16,7 @@ const NAV = [
 
 export function Logo() {
   return (
-    <Link to="/" className="flex items-center gap-2 font-bold tracking-tight text-ink" aria-label="SystemSense home">
+    <Link to="/" className="flex min-h-11 items-center gap-2 font-bold tracking-tight text-ink" aria-label="SystemSense home">
       <span className="flex size-8 items-center justify-center rounded-xl bg-gradient-to-br from-primary to-accent text-white shadow-sm">
         <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth={2} aria-hidden>
           <circle cx="6" cy="7" r="2.2" />
@@ -35,34 +35,66 @@ export function Logo() {
 export function Layout() {
   const { dark, toggle } = useTheme();
   const [searchOpen, setSearchOpen] = useState(false);
+  // Remembered when search is opened: making the page inert (below) can blur the opener before the dialog could read it.
+  const searchOpener = useRef<HTMLElement | null>(null);
+  const openSearch = useCallback(() => {
+    searchOpener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    setSearchOpen(true);
+  }, []);
   const [menuOpen, setMenuOpen] = useState(false);
   const location = useLocation();
+  const [announcement, setAnnouncement] = useState('');
+  const lastPath = useRef(location.pathname);
 
   useEffect(() => {
     setMenuOpen(false);
     if (!location.hash) window.scrollTo({ top: 0 });
   }, [location.pathname, location.hash]);
 
+  // A client-side route change does not move focus or tell a screen reader anything, so do both here: focus the
+  // new page's h1 (or <main>) and announce its title. Skipped on first load and for hash/query-only changes.
+  // Pages set document.title in a child effect, which has already run by the time this parent effect does.
+  useEffect(() => {
+    if (lastPath.current === location.pathname) return;
+    lastPath.current = location.pathname;
+    const target = document.querySelector<HTMLElement>('#main h1') ?? document.getElementById('main');
+    if (target) {
+      if (!target.hasAttribute('tabindex')) target.setAttribute('tabindex', '-1');
+      target.focus({ preventScroll: true });
+    }
+    setAnnouncement(document.title);
+  }, [location.pathname]);
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
-        setSearchOpen(true);
+        openSearch();
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, []);
+  }, [openSearch]);
 
   const linkClass = ({ isActive }: { isActive: boolean }) =>
-    `whitespace-nowrap rounded-lg px-3 py-1.5 text-sm font-medium transition ${isActive ? 'bg-primary-soft text-primary' : 'text-muted hover:text-ink'}`;
+    `inline-flex min-h-11 items-center whitespace-nowrap rounded-lg px-3 py-1.5 text-sm font-medium transition lg:min-h-0 ${isActive ? 'bg-primary-soft text-primary' : 'text-muted hover:text-ink'}`;
 
   return (
     <div className="flex min-h-screen flex-col">
-      <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-lg focus:bg-primary focus:px-3 focus:py-2 focus:text-white">
+      {/* A button, not href="#main": with hash routing "#main" would be read as a route and open the 404 page. */}
+      <button
+        type="button"
+        inert={searchOpen}
+        onClick={() => {
+          const main = document.getElementById('main');
+          main?.focus();
+          main?.scrollIntoView({ block: 'start' });
+        }}
+        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-lg focus:bg-primary-fill focus:px-3 focus:py-2 focus:text-on-primary"
+      >
         Skip to content
-      </a>
-      <header className="sticky top-0 z-40 border-b border-line bg-bg/80 backdrop-blur-lg">
+      </button>
+      <header inert={searchOpen} className="sticky top-0 z-40 border-b border-line bg-bg/80 backdrop-blur-lg">
         <div className="mx-auto flex h-16 max-w-7xl items-center gap-4 px-4 sm:px-6">
           <Logo />
           <nav aria-label="Main" className="ml-4 hidden items-center gap-1 lg:flex">
@@ -75,18 +107,20 @@ export function Layout() {
           <div className="ml-auto flex items-center gap-2">
             <button
               type="button"
-              onClick={() => setSearchOpen(true)}
-              className="inline-flex items-center gap-2 rounded-xl border border-line bg-surface px-3 py-1.5 text-sm text-muted transition hover:border-primary"
+              onClick={openSearch}
+              aria-keyshortcuts="Control+K Meta+K"
+              className="inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-xl border border-line bg-surface px-3 text-sm text-muted transition hover:border-primary sm:min-h-10"
             >
               <Search className="size-4" aria-hidden />
-              <span className="hidden sm:inline">Search</span>
-              <kbd className="hidden rounded border border-line px-1 text-[10px] sm:inline">Ctrl K</kbd>
+              {/* Visually hidden on narrow screens, still the button's accessible name. */}
+              <span className="max-sm:sr-only">Search</span>
+              <kbd className="hidden rounded border border-line px-1 text-xs sm:inline" aria-hidden>Ctrl K</kbd>
             </button>
-            <button type="button" onClick={toggle} aria-label={dark ? 'Switch to light theme' : 'Switch to dark theme'} className="rounded-xl border border-line bg-surface p-2 text-muted transition hover:border-primary hover:text-ink">
-              {dark ? <Sun className="size-4" /> : <Moon className="size-4" />}
+            <button type="button" onClick={toggle} aria-label={dark ? 'Switch to light theme' : 'Switch to dark theme'} className="inline-flex size-11 items-center justify-center rounded-xl border border-line bg-surface text-muted transition hover:border-primary hover:text-ink sm:size-10">
+              {dark ? <Sun className="size-4" aria-hidden /> : <Moon className="size-4" aria-hidden />}
             </button>
-            <button type="button" onClick={() => setMenuOpen((o) => !o)} aria-label="Menu" aria-expanded={menuOpen} className="rounded-xl border border-line bg-surface p-2 text-muted lg:hidden">
-              {menuOpen ? <X className="size-4" /> : <Menu className="size-4" />}
+            <button type="button" onClick={() => setMenuOpen((o) => !o)} aria-label="Menu" aria-expanded={menuOpen} className="inline-flex size-11 items-center justify-center rounded-xl border border-line bg-surface text-muted sm:size-10 lg:hidden">
+              {menuOpen ? <X className="size-4" aria-hidden /> : <Menu className="size-4" aria-hidden />}
             </button>
           </div>
         </div>
@@ -101,17 +135,21 @@ export function Layout() {
         )}
       </header>
 
-      <main id="main" className="flex-1">
+      <main id="main" inert={searchOpen} tabIndex={-1} className="flex-1">
         <Outlet />
       </main>
 
-      <footer className="border-t border-line">
+      <footer inert={searchOpen} className="border-t border-line">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-6 text-sm text-muted sm:px-6">
           <Logo />
           <p>Your progress is saved only in this browser. Built for personal study.</p>
         </div>
       </footer>
-      <SearchDialog open={searchOpen} onClose={() => setSearchOpen(false)} />
+      {/* While search is open the page behind it is inert: out of the tab order and the accessibility tree, and not clickable. */}
+      <SearchDialog open={searchOpen} onClose={() => setSearchOpen(false)} returnFocusRef={searchOpener} />
+      <p role="status" aria-live="polite" className="sr-only">
+        {announcement}
+      </p>
     </div>
   );
 }

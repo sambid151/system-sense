@@ -106,29 +106,37 @@ export function LoadBalancingSim({ onSolve }: SimProps) {
           const y = 8 + i * ROW;
           const mid = y + 27;
           const tone = !server.up ? 'var(--danger)' : server.queue.length > 8 ? 'var(--warn)' : 'var(--accent)';
+          // The visible words, in reading order. The accessible name must start with exactly these (WCAG 2.5.3),
+          // so a speech-input user can say what they see, with the extra detail added after.
+          const name = `Server ${i + 1}${cfg.slowServer && i === 0 ? ' (slow)' : ''}`;
+          const status = !server.up ? (server.inRotation ? 'down, not noticed' : 'down, removed') : !server.inRotation ? 'up, waiting for check' : `${(share[i] * 100).toFixed(0)}% of requests`;
+          const done = `${server.served} done`;
           return (
             <g key={i}>
               <line x1="90" y1={lbY} x2="178" y2={mid} stroke="var(--border)" strokeWidth="1.5" strokeDasharray={server.inRotation ? undefined : '4 4'} />
               <g
                 role="button"
                 tabIndex={0}
-                aria-label={`Server ${i + 1}, ${server.up ? 'healthy' : 'crashed'}, ${server.queue.length} waiting. Activate to ${server.up ? 'crash' : 'restore'} it.`}
+                aria-label={`${name} ${status} ${done}. ${server.up ? 'Healthy' : 'Crashed'}, ${server.queue.length} waiting. Activate to ${server.up ? 'crash' : 'restore'} it.`}
                 onClick={() => setState((s) => toggleServer(s, i))}
                 onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), setState((s) => toggleServer(s, i)))}
                 className="cursor-pointer"
               >
                 <rect x="180" y={y} width="254" height="54" rx="10" fill="var(--surface)" stroke={tone} strokeWidth="1.8" />
                 <text x="190" y={y + 17} fontSize="12" fontWeight="700" fill="var(--text)">
-                  Server {i + 1}{cfg.slowServer && i === 0 ? ' (slow)' : ''}
+                  {name}
+                  {/* Trailing spaces keep the concatenated visible text ("Server 1 0% of requests 0 done") equal to the start of the accessible name. */}
+                  {' '}
                 </text>
-                <text x="426" y={y + 17} textAnchor="end" fontSize="11" fill={tone}>
-                  {!server.up ? (server.inRotation ? 'down, not noticed' : 'down, removed') : !server.inRotation ? 'up, waiting for check' : `${(share[i] * 100).toFixed(0)}% of requests`}
+                <text x="426" y={y + 17} textAnchor="end" fontSize="12" fill={tone}>
+                  {status}
+                  {' '}
                 </text>
                 {Array.from({ length: QUEUE_LIMIT }, (_, q) => (
                   <rect key={q} x={190 + (q % 15) * 9} y={y + 25 + Math.floor(q / 15) * 9} width="7" height="7" rx="1.5" fill={q < server.queue.length ? tone : 'var(--surface-2)'} />
                 ))}
-                <text x="426" y={y + 40} textAnchor="end" fontSize="11" fill="var(--muted)">
-                  {server.served} done
+                <text x="426" y={y + 40} textAnchor="end" fontSize="12" fill="var(--muted)">
+                  {done}
                 </text>
               </g>
             </g>

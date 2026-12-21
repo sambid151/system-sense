@@ -6,14 +6,19 @@ import { conceptForSim } from '../data/catalog';
 import { SIM_BY_ID, SIMS } from '../sims/registry';
 import { SimFrame } from '../components/SimFrame';
 import { SceneView } from '../components/SceneView';
+import { usePageTitle } from '../lib/pageTitle';
+import { onRadioGroupKeyDown, radioTabIndex } from '../lib/radioGroup';
 import { useProgress } from '../store/progress';
 import { EmptyState, Skeleton } from '../components/ui';
 import { useModuleContent } from '../data/content/load';
 import { NotFound } from './NotFound';
 
+const FILTERS = ['all', 'todo', 'solved'] as const;
+
 export function Playground() {
+  usePageTitle('Playground');
   const solved = useProgress((s) => s.solved);
-  const [filter, setFilter] = useState<'all' | 'todo' | 'solved'>('all');
+  const [filter, setFilter] = useState<(typeof FILTERS)[number]>('all');
   const groups = useMemo(
     () =>
       MODULES.map((m) => ({
@@ -32,9 +37,9 @@ export function Playground() {
           <h1 className="mt-1 text-3xl font-bold tracking-tight text-ink sm:text-4xl">Every simulation, each with a challenge</h1>
           <p className="mt-2 text-muted">{solvedCount} of {SIMS.length} challenges solved.</p>
         </div>
-        <div className="flex gap-1.5" role="radiogroup" aria-label="Filter labs">
-          {(['all', 'todo', 'solved'] as const).map((f) => (
-            <button key={f} type="button" role="radio" aria-checked={filter === f} onClick={() => setFilter(f)} className={`rounded-lg border px-3 py-1.5 text-sm font-medium capitalize ${filter === f ? 'border-primary bg-primary text-white' : 'border-line bg-surface text-ink hover:border-primary'}`}>
+        <div className="flex gap-1.5" role="radiogroup" aria-label="Filter labs" onKeyDown={onRadioGroupKeyDown}>
+          {FILTERS.map((f, i) => (
+            <button key={f} type="button" role="radio" aria-checked={filter === f} tabIndex={radioTabIndex(i, FILTERS.indexOf(filter))} onClick={() => setFilter(f)} className={`rounded-lg border px-3 py-1.5 text-sm font-medium capitalize max-sm:min-h-11 ${filter === f ? 'border-primary bg-primary-fill text-on-primary' : 'border-line bg-surface text-ink hover:border-primary'}`}>
               {f === 'todo' ? 'Not solved' : f}
             </button>
           ))}
@@ -49,7 +54,8 @@ export function Playground() {
           {groups.map((g) => (
             <section key={g.module.slug}>
               <h2 className="mb-3 text-sm font-semibold tracking-wide text-muted uppercase">{g.module.title}</h2>
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {/* grid-cols-1 is minmax(0, 1fr): the default auto column grows to fit a long tagline and overflows phones. */}
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 {g.sims.map((s) => (
                   <Link key={s.id} to={`/playground/${s.id}`} className="group flex items-center gap-3 rounded-2xl border border-line bg-surface p-4 shadow-card transition hover:-translate-y-0.5 hover:border-primary/50">
                     <span className={`flex size-10 shrink-0 items-center justify-center rounded-xl ${solved[s.id] ? 'bg-accent-soft text-accent-strong' : 'bg-primary-soft text-primary'}`}>
@@ -76,10 +82,11 @@ export function LabPage() {
   const concept = conceptForSim(simId);
   const { content } = useModuleContent(concept?.moduleSlug);
   const full = concept ? content?.[concept.slug] : undefined;
+  usePageTitle(sim ? sim.title : 'Page not found');
   if (!sim) return <NotFound />;
   return (
     <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6">
-      <Link to="/playground" className="inline-flex items-center gap-1 text-sm text-muted hover:text-primary">
+      <Link to="/playground" className="inline-flex min-h-8 items-center gap-1 text-sm text-muted hover:text-primary">
         <ArrowLeft className="size-4" /> Playground
       </Link>
       <header className="mt-4 mb-6 flex flex-wrap items-end justify-between gap-3">
@@ -100,14 +107,15 @@ export function LabPage() {
             <span className="ml-2 text-xs font-semibold text-primary group-open:hidden">Show pictures ▾</span>
             <span className="ml-2 hidden text-xs font-semibold text-primary group-open:inline">Hide pictures ▴</span>
           </summary>
-          <div className="grid gap-3 p-3 pt-0 xl:grid-cols-2">
+          {/* One picture per row, so each is drawn wide enough to read; two side by side would halve the text size. */}
+          <div className="mx-auto grid w-full max-w-4xl gap-3 p-3 pt-0">
             {full ? (
               <>
                 <SceneView scene={full.concept.analogyScene} label="Real-life picture" />
                 <SceneView scene={full.concept.conceptScene} label="System picture" />
               </>
             ) : (
-              <Skeleton className="h-64 xl:col-span-2" />
+              <Skeleton className="h-64" />
             )}
           </div>
         </details>

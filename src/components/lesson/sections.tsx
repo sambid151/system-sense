@@ -32,7 +32,7 @@ export function EverydayAnalogy({ concept, lesson, Illustration }: { concept: Co
             {everyday.mapping.map(([real, tech, num]) => (
               <tr key={real} className="border-t border-line">
                 <td className="px-4 py-3">
-                  <span className="flex size-6 items-center justify-center rounded-full bg-primary text-xs font-bold text-white">{num}</span>
+                  <span className="flex size-6 items-center justify-center rounded-full bg-primary-fill text-xs font-bold text-on-primary">{num}</span>
                 </td>
                 <td className="px-4 py-3 text-ink">{real}</td>
                 <td className="px-4 py-3 font-semibold text-primary">{tech}</td>
@@ -109,7 +109,7 @@ export function RealWorld({ items }: { items: string[] }) {
 export function LessonEnd({ concept, lesson, takeawaysRef }: { concept: Concept; lesson: RichLesson; takeawaysRef: Ref<HTMLDivElement> }) {
   return (
     <>
-      <div id="quiz" className="scroll-mt-24">
+      <div id="quiz" className="scroll-mt-32 lg:scroll-mt-24">
         <Quiz key={concept.slug} slug={concept.slug} questions={concept.quiz} />
       </div>
 

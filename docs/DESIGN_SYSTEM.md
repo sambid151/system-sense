@@ -35,6 +35,12 @@ No uppercase eyebrow labels. Lesson prose is 15 px on phones and `text-body` fro
 
 ## Diagrams
 
+**Words in a colour use the text shade** (Phase 6D). `--warn`, `--danger` and `--accent` are for lines, fills and
+icons; as words on white they measure 2.2, 3.8 and 2.5 to 1. Text uses `--warn-text`, `--danger-text` and
+`--accent-strong` (diagram captions map this automatically in `Caption`). White words need a fill from the `*-fill`
+tokens (numbered badges use `--primary-fill`), not `--primary`, which is a light lavender in the dark theme. The
+headline gradient ends in `--gradient-end`, a darker green in the light theme.
+
 * Scene pictures (`SceneSvg`) are never drawn narrower than `SCENE_MIN_WIDTH` (860 px). Their smallest text is
   `SCENE_TEXT.small` (14 units), which renders at 12 px or more at that width. A narrower box scrolls sideways
   (`ScrollableDiagram`) instead of shrinking the text. A unit test fails if the constants stop guaranteeing 12 px.

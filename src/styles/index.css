@@ -21,6 +21,8 @@
   --warn-text: #92400e; /* amber for text: --warn itself is only 2:1 on white */
   --danger: #ef4444;
   /* Solid fills that carry text. Pair each with --on-primary so white text always clears 4.5:1, in both themes. */
+  /* Where the gradient text ends. The light green --accent is 2.5:1 on white, below the 3:1 large text needs. */
+  --gradient-end: var(--accent-strong);
   --primary-fill: #7c3aed;
   --primary-fill-hover: #6d28d9;
   --accent-fill: #047857;
@@ -32,6 +34,7 @@
 }
 
 .dark {
+  --gradient-end: var(--accent);
   --bg: #0d0a17;
   --surface: #151022;
   --surface-2: #1c1530;
@@ -173,7 +176,7 @@ input[type='range'] {
 }
 
 .text-gradient {
-  background: linear-gradient(90deg, var(--primary), var(--accent));
+  background: linear-gradient(90deg, var(--primary), var(--gradient-end));
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;

@@ -1,12 +1,12 @@
 # Session handoff
 
-Last updated: 2026-12-22, after Phase 6C (performance).
+Last updated: 2026-12-22, after Phase 6D (final compatibility, accessibility and security checks).
 
 ## Where things stand
 
 * Branch: `feature/ux-audit-optimization` (main branch: `main`). Nothing pushed or merged.
-* Commits: `c80bf69` (through 5A), `03ddaf2` (5B), `0bc5b9b` (5C), `26b3426` (6A), `db07a5b` (6A.1), `59c7b3f` (6B).
-* Phase 6C is in the working tree, **not committed**. It needs approval before committing.
+* Commits: `c80bf69` (through 5A), `03ddaf2` (5B), `0bc5b9b` (5C), `26b3426` (6A), `db07a5b` (6A.1), `59c7b3f` (6B), `2b469d8` (6C).
+* Phase 6D is in the working tree, **not committed**. It needs approval before committing.
 * `.serena/` is untracked on purpose. `tsconfig.tsbuildinfo` is tracked but generated: typecheck and build rewrite it,
   so leave it out when staging.
 * Feature freeze: Phase 6 is production readiness only. No new learning features or redesigns.
@@ -17,7 +17,8 @@ Last updated: 2026-12-22, after Phase 6C (performance).
 4. Personalised progress, backup and restore, schema v2 (`docs/PROGRESS_DATA.md`).
 5. 5A to 5C: design system and every page (`docs/DESIGN_SYSTEM.md`).
 6. 6A: multi-tab integrity, newer-schema protection. 6A.1: tabs take turns (Web Locks). 6B: browser test suite.
-7. 6C: performance. Smaller first download, lower main-thread time on lessons and labs.
+7. 6C: performance. Lower main-thread time on lessons and labs.
+8. 6D: final checks. Menu on short screens, text colour contrast, journal integrity, dependency advisories.
 
 ## How progress is saved now
 
@@ -101,11 +102,70 @@ injection via mock registration). Neither ships in the built site: `npm audit --
 is `vitest` 5.1.2, a major upgrade needing `@types/node` 22+ and new peer packages; not done, as major upgrades need
 separate approval. Exposure is limited to running the test suite on untrusted test files.
 
-## Proposed next: Phase 6D (needs approval)
+## Phase 6D: what was checked and changed
 
-1. Commit 6C.
-2. If the bundle still matters: route splitting *with* page chunks preloaded from the HTML, so there is no second
-   round trip. Measure before keeping.
-3. Manual real-device, Safari and screen-reader passes; deployment.
+Targeted checks only; no full regression, no Lighthouse, Chromium only. The user runs the full regression separately.
+
+### Fixed (each had a failing check first)
+
+* **Mobile menu unreachable on short screens.** The header is pinned, so on 640x400 (200% zoom on a 1280x800 laptop),
+  844x390 and 667x375 (a phone held sideways) the last menu links sat below the screen with no way to scroll to them.
+  The open menu now scrolls inside the space under the header (`Layout.tsx`). Tests: `a11y.spec.ts` "the open menu on a
+  short screen" (3 sizes, with an axe scan).
+* **Words in diagrams too pale.** Measured on 956 diagram texts across 16 pages and both themes: 127 under their
+  threshold. Causes: amber, red and green tone colours used for words (2.2, 3.8, 2.5 to 1 on white), white numbers on
+  the lavender `--primary` badge in the dark theme (2.7), and white "CLOSED" on red (3.8). Words now use the text
+  shades and badges use `--primary-fill` (`kit.tsx`, `SceneSvg.tsx`, six illustrations, `LoadBalancing.tsx`). 8
+  remain (see below). Tests: `a11y.spec.ts` "colours that carry words".
+* **Headline gradient.** Light theme ended at 2.5:1 (large text needs 3:1); now ends at `#047857` (5.5:1) through the
+  `--gradient-end` token. Dark theme is unchanged.
+
+### Checked, no defect
+
+* **Journal integrity:** 9 new unit tests (`progress.lock.test.ts`): a crash after the record was written but before the
+  keys were deleted replays to the same record with no duplicates; a bookmark added and removed replays to removed;
+  failed record writes keep the journal; a failed journal write still saves the record; both failing says "unsaved" and
+  recovers; changes left before an import, restore or reset never come back, including when the reset cut-off cannot be
+  stored. Documented in `PROGRESS_DATA.md`.
+* **200% zoom and reflow:** all 8 routes at 640x400 (200%) and 320x256 (400%): no sideways scrolling, no clipped text.
+* **Not a defect:** muted labels measured 3.2 and 4.4 to 1 are inside a group deliberately faded to 0.75 opacity (the
+  walkthrough dims steps that are not active). Colour emoji are not affected by text colour.
+
+### Dependency security (development only)
+
+`npm audit` reports 3 packages, 4 advisories, all reached only through `vitest` 3.2.7. `npm audit --omit=dev` reports 0, so
+nothing is in the built site.
+
+| Advisory | Package | Severity | Affected | Patched |
+| --- | --- | --- | --- | --- |
+| GHSA-5gmw-xhrv-c9v3 (CVE-2026-104848) | tinypool, prototype pollution to code execution via worker options | critical | <= 2.1.0 | 2.1.1 |
+| GHSA-85c8-ppgw-ccpr (CVE-2026-104849) | tinypool, same via run() options | critical | < 2.1.2 | 2.1.2 |
+| GHSA-82fw-gwwq-j7x9 (CVE-2026-84373) | @vitest/mocker and vitest, file read via redirect mock | medium, CVSS 5.9 | 2.1.0 to < 4.1.11 | 4.1.11 |
+| GHSA-qxg6-89mg-rqv8 (CVE-2026-112949) | @vitest/mocker, code injection via mock registration | medium, CVSS 4.7 | 2.1.0-beta.7 to < 4.1.12 | 4.1.12 |
+
+Exposure: the mocker issues need vitest's local server reachable by an attacker (network vector, high complexity, user
+interaction); `vitest run` here starts no server. The tinypool issues need a prototype-pollution foothold in the test
+process. Neither applies to the site or to a developer running `npm test` on this repository's own tests.
+
+**Remediation, trialled in a throwaway copy, not applied:** `vitest@^4.1.12` (one major up). Result: 0 vulnerabilities
+(all and production), all 984 unit tests pass, typecheck clean, `package.json` changes by one line. Vitest 4 no longer
+depends on tinypool. `@types/node` is only an optional peer and is not needed. `vitest@5.1.2` (what `npm audit fix
+--force` would pick) also works but is a bigger jump (Node 22.12+). Needs approval as a major upgrade.
+
+## Untested
+
+* Screen readers (NVDA, JAWS, VoiceOver, TalkBack): none available. Only structure was checked, by axe and by reading
+  the accessibility tree.
+* Real devices and real Safari; Firefox and WebKit were not run this phase.
+* Text-only enlargement (a browser font-size setting rather than zoom) on a phone: not emulated faithfully; a
+  CSS-only emulation made the display headings overflow at 390 px, which real zoom does not.
+* Walkthrough scenes with a dimmed step (0.75 opacity): muted labels 3.2 to 4.4 to 1 while dimmed.
+* Gradient and pattern backdrops in diagrams are not resolved by the contrast probe.
+
+## Proposed next
+
+1. Commit 6D (and, if wanted, apply the `vitest@^4.1.12` upgrade as its own commit).
+2. The comprehensive regression run, which the user starts.
+3. Manual screen-reader and real-device passes; deployment.
 
 Suggested model: Claude Sonnet 5.5 at High effort.

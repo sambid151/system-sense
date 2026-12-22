@@ -86,15 +86,18 @@ export function Person({ x, y, color, scale = 1 }: { x: number; y: number; color
 export function Badge({ x, y, n }: { x: number; y: number; n: number }) {
   return (
     <g>
-      <circle cx={x} cy={y} r="15" fill="var(--primary)" stroke="var(--surface)" strokeWidth="3" />
+      <circle cx={x} cy={y} r="15" fill="var(--primary-fill)" stroke="var(--surface)" strokeWidth="3" />
       <text x={x} y={y + 5} textAnchor="middle" fontSize="15" fontWeight="700" fill="#fff">{n}</text>
     </g>
   );
 }
 
+/** The tone colours are for lines and fills. Words in them need the darker shade, or amber and green fall below 4.5:1 on white. */
+const TEXT_SHADE: Record<string, string> = { 'var(--warn)': 'var(--warn-text)', 'var(--danger)': 'var(--danger-text)', 'var(--accent)': 'var(--accent-strong)' };
+
 export function Caption({ x, y, children, color = 'var(--text)', size = 15 }: { x: number; y: number; children: ReactNode; color?: string; size?: number }) {
   return (
-    <text x={x} y={y} textAnchor="middle" fontSize={size} fontWeight="700" fill={color}>{children}</text>
+    <text x={x} y={y} textAnchor="middle" fontSize={size} fontWeight="700" fill={TEXT_SHADE[color] ?? color}>{children}</text>
   );
 }
 

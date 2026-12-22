@@ -113,7 +113,7 @@ export function MenuBoardIllustration() {
           <Person x={110} y={160} color="#6d28d9" scale={1.6} />
           <rect x="155" y="160" width="60" height="42" rx="6" fill="var(--muted)" />
           <path d="M145 168 h10 M215 168 h10" stroke="var(--muted)" strokeWidth="6" />
-          <text x="185" y="190" textAnchor="middle" fontSize="22" fontWeight="700" fill="var(--danger)">✗</text>
+          <text x="185" y="190" textAnchor="middle" fontSize="22" fontWeight="700" fill="var(--danger-text)">✗</text>
           <Caption x={140} y={90}>{t('Soup is finished', 'Data updated')}</Caption>
           <Badge x={40} y={60} n={1} />
 

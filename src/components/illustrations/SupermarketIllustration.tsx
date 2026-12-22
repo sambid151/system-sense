@@ -88,7 +88,7 @@ export function SupermarketIllustration() {
               ) : (
                 <>
                   <path d={`M322 270 C 380 290, 380 ${lane.y + 30}, 430 ${lane.y + 30}`} fill="none" stroke="var(--danger)" strokeWidth="2.5" strokeDasharray="6 6" />
-                  <text x="385" y={lane.y + 24} fontSize="20" fontWeight="700" fill="var(--danger)">✗</text>
+                  <text x="385" y={lane.y + 24} fontSize="20" fontWeight="700" fill="var(--danger-text)">✗</text>
                 </>
               )}
               {Array.from({ length: lane.queue }, (_, q) => (
@@ -99,7 +99,7 @@ export function SupermarketIllustration() {
               <Counter x={576} y={lane.y} closed={lane.closed} busy={lane.busy} />
               {lane.closed && (
                 <g>
-                  <rect x="588" y={lane.y - 34} width="66" height="22" rx="4" fill="var(--danger)" />
+                  <rect x="588" y={lane.y - 34} width="66" height="22" rx="4" fill="var(--danger-fill)" />
                   <text x="621" y={lane.y - 19} textAnchor="middle" fontSize="12" fontWeight="700" fill="#fff">CLOSED</text>
                 </g>
               )}
@@ -111,7 +111,7 @@ export function SupermarketIllustration() {
           <Badge x={700} y={66} n={2} />
           <Badge x={566} y={176} n={4} />
           <Badge x={578} y={396} n={5} />
-          <text x="500" y="238" textAnchor="middle" fontSize="13" fill="var(--warn)" fontWeight="700">{t('Long queue', 'High load')}</text>
+          <text x="500" y="238" textAnchor="middle" fontSize="13" fill="var(--warn-text)" fontWeight="700">{t('Long queue', 'High load')}</text>
         </>
       )}
     </IllustrationFrame>

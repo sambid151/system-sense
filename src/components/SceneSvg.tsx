@@ -18,8 +18,8 @@ const TONE: Record<SceneTone | 'default', { stroke: string; fill: string; text: 
   default: { stroke: 'var(--border)', fill: 'var(--surface)', text: 'var(--text)' },
   primary: { stroke: 'var(--primary)', fill: 'var(--primary-soft)', text: 'var(--primary)' },
   accent: { stroke: 'var(--accent)', fill: 'var(--accent-soft)', text: 'var(--accent-strong)' },
-  warn: { stroke: 'var(--warn)', fill: 'color-mix(in srgb, var(--warn) 14%, var(--surface))', text: 'var(--warn)' },
-  danger: { stroke: 'var(--danger)', fill: 'color-mix(in srgb, var(--danger) 12%, var(--surface))', text: 'var(--danger)' },
+  warn: { stroke: 'var(--warn)', fill: 'color-mix(in srgb, var(--warn) 14%, var(--surface))', text: 'var(--warn-text)' },
+  danger: { stroke: 'var(--danger)', fill: 'color-mix(in srgb, var(--danger) 12%, var(--surface))', text: 'var(--danger-text)' },
   muted: { stroke: 'var(--border)', fill: 'var(--surface-2)', text: 'var(--muted)' },
 };
 

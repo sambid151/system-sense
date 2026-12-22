@@ -121,6 +121,8 @@ export function LoadBalancingSim({ onSolve }: SimProps) {
           const textX = serverX + 10;
           const endX = width - 14;
           const tone = !server.up ? 'var(--danger)' : server.queue.length > 8 ? 'var(--warn)' : 'var(--accent)';
+          // Words need a darker shade of the same colour than lines and blocks do.
+          const toneText = !server.up ? 'var(--danger-text)' : server.queue.length > 8 ? 'var(--warn-text)' : 'var(--accent-strong)';
           // The visible words, in reading order. The accessible name must start with exactly these (WCAG 2.5.3),
           // so a speech-input user can say what they see, with the extra detail added after.
           const name = `Server ${i + 1}${cfg.slowServer && i === 0 ? ' (slow)' : ''}`;
@@ -143,7 +145,7 @@ export function LoadBalancingSim({ onSolve }: SimProps) {
                   {/* Trailing spaces keep the concatenated visible text ("Server 1 0% of requests 0 done") equal to the start of the accessible name. */}
                   {' '}
                 </text>
-                <text x={compact ? textX : endX} y={y + (compact ? 34 : 17)} textAnchor={compact ? 'start' : 'end'} fontSize="12" fill={tone}>
+                <text x={compact ? textX : endX} y={y + (compact ? 34 : 17)} textAnchor={compact ? 'start' : 'end'} fontSize="12" fill={toneText}>
                   {status}
                   {' '}
                 </text>

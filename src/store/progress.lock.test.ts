@@ -395,3 +395,147 @@ describe('a tab going away', () => {
     expect(pending()).toHaveLength(1);
   });
 });
+
+describe('the journal after a crash or a full disk', () => {
+  /** A saved change as a crashed tab would have left it. */
+  const leave = (order: number, op: object, id = `${order}`) => map.set(`${PENDING}${order}-${id}`, JSON.stringify({ v: 2, order, op }));
+  const THEN = Date.now() - 60_000;
+
+  it('replays changes the record already holds without changing or duplicating anything', async () => {
+    // The tab wrote the record, then died before it could delete the saved changes.
+    const held: ProgressData = {
+      ...emptyProgress(),
+      read: { caching: THEN },
+      quiz: { caching: { correct: 3, total: 3, at: THEN } },
+      bookmarks: { raft: THEN },
+      lastVisit: { slug: 'caching', section: 'quiz', at: THEN },
+    };
+    map.set(KEY, envelope(held, 2));
+    leave(THEN - 4, { type: 'read', slug: 'caching', at: THEN });
+    leave(THEN - 3, { type: 'quiz', slug: 'caching', correct: 3, total: 3, at: THEN });
+    leave(THEN - 2, { type: 'bookmark', slug: 'raft', add: true, at: THEN });
+    leave(THEN - 1, { type: 'visit', slug: 'caching', section: 'quiz', at: THEN });
+    const a = await openTab();
+    await a.settled();
+    a.state().markRead('quorums');
+    await a.settled();
+    const after = saved();
+    expect(after.read.caching).toBe(THEN);
+    expect(keys(after.read)).toEqual(['caching', 'quorums']);
+    expect(after.quiz).toEqual(held.quiz);
+    expect(after.bookmarks).toEqual({ raft: THEN });
+    expect(after.lastVisit).toEqual(held.lastVisit);
+    expect(pending()).toEqual([]);
+  });
+
+  it('replays a bookmark added and then removed to the same result as the first time', async () => {
+    // Both were applied (the record has no bookmark) but neither was deleted.
+    map.set(KEY, envelope(emptyProgress(), 2));
+    leave(THEN, { type: 'bookmark', slug: 'raft', add: true, at: THEN });
+    leave(THEN + 1, { type: 'bookmark', slug: 'raft', add: false, at: THEN + 1 });
+    const a = await openTab();
+    expect(a.state().bookmarks).toEqual({});
+    await a.settled();
+    a.state().markRead('caching');
+    await a.settled();
+    expect(saved().bookmarks).toEqual({});
+    expect(pending()).toEqual([]);
+  });
+
+  it('keeps the latest change when only the later of two was left behind', async () => {
+    map.set(KEY, envelope({ ...emptyProgress(), bookmarks: {} }, 2));
+    leave(THEN + 1, { type: 'bookmark', slug: 'raft', add: false, at: THEN + 1 });
+    const a = await openTab();
+    a.state().markRead('caching');
+    await a.settled();
+    expect(saved().bookmarks).toEqual({});
+  });
+
+  it('keeps a change in the journal when the record cannot be written, and writes it exactly once later', async () => {
+    const a = await openTab();
+    failWrite = (k) => k === KEY;
+    a.state().markRead('caching');
+    await a.settled();
+    expect(a.state().storageStatus).toBe('unsaved');
+    expect(pending()).toHaveLength(1);
+    expect(raw()).toBeNull();
+    failWrite = () => false;
+    a.state().markRead('quorums');
+    await a.settled();
+    expect(keys(saved().read)).toEqual(['caching', 'quorums']);
+    expect(pending()).toEqual([]);
+    expect(a.state().storageStatus).toBe('ok');
+  });
+
+  it('still saves the record when the journal entry itself cannot be stored', async () => {
+    const a = await openTab();
+    failWrite = (k) => k.startsWith(PENDING);
+    a.state().markRead('caching');
+    await a.settled();
+    expect(keys(saved().read)).toEqual(['caching']);
+    expect(pending()).toEqual([]);
+    expect(a.state().storageStatus).toBe('ok');
+  });
+
+  it('shows the change and says unsaved when neither the journal nor the record can be written, then recovers', async () => {
+    const a = await openTab();
+    failWrite = (k) => k === KEY || k.startsWith(PENDING);
+    a.state().markRead('caching');
+    await a.settled();
+    expect(a.state().read.caching).toBeTypeOf('number');
+    expect(a.state().storageStatus).toBe('unsaved');
+    expect(raw()).toBeNull();
+    failWrite = () => false;
+    a.state().markRead('quorums');
+    await a.settled();
+    expect(keys(saved().read)).toEqual(['caching', 'quorums']);
+    expect(a.state().storageStatus).toBe('ok');
+  });
+
+  it('does not bring back changes left before an import or a restore, but keeps ones made after it', async () => {
+    map.set(KEY, envelope(V2_FULL, 2));
+    const a = await openTab();
+    const other: ProgressData = { ...emptyProgress(), read: { imported: 1 } };
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(1_700_000_000_000);
+    leave(1, { type: 'read', slug: 'ghost-before', at: 1 });
+    expect((await a.state().replaceProgress(other, 'import')).ok).toBe(true);
+    // Made by another tab a moment after the import, and not yet written.
+    leave(1_700_000_000_001, { type: 'read', slug: 'made-after', at: 1_700_000_000_001 });
+    vi.setSystemTime(1_700_000_000_002);
+    a.state().markRead('caching');
+    await a.settled();
+    expect(keys(saved().read)).toEqual(['caching', 'imported', 'made-after']);
+
+    leave(2, { type: 'read', slug: 'ghost-before-restore', at: 2 });
+    expect((await a.state().replaceProgress(V2_FULL, 'restore')).ok).toBe(true);
+    expect(saved().read).not.toHaveProperty('ghost-before-restore');
+    expect(pending().every((k) => !k.includes('-ghost'))).toBe(true);
+  });
+
+  it('does not bring back changes after a reset even when the reset marker cannot be stored', async () => {
+    map.set(KEY, envelope(V2_FULL, 2));
+    const a = await openTab();
+    leave(THEN, { type: 'read', slug: 'ghost', at: THEN });
+    failWrite = (k) => k === 'systemsense:progress:replaced';
+    expect((await a.state().reset()).ok).toBe(true);
+    failWrite = () => false;
+    a.state().markRead('caching');
+    await a.settled();
+    expect(keys(saved().read)).toEqual(['caching']);
+    expect(pending()).toEqual([]);
+  });
+
+  it('never leaves a record that fails its own validation, whatever was replayed', async () => {
+    map.set(KEY, envelope(V2_FULL, 2));
+    leave(THEN, { type: 'quiz', slug: 'caching', correct: 2, total: 3, at: THEN });
+    leave(THEN + 1, { type: 'quiz', slug: 'caching', correct: 3, total: 3, at: THEN + 1 });
+    leave(THEN + 2, { type: 'read', slug: 'x', at: 'not a time' });
+    const a = await openTab();
+    a.state().markRead('caching');
+    await a.settled();
+    const { parseProgress } = await import('./progressData');
+    expect(parseProgress(saved(), 'strict').errors).toEqual([]);
+    expect(saved().quiz.caching.correct).toBeGreaterThanOrEqual(V2_FULL.quiz.caching?.correct ?? 0);
+  });
+});

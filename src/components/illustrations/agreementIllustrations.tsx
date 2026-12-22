@@ -38,7 +38,7 @@ export function CapShopsIllustration() {
           <path d="M290 150 H370" stroke="var(--text)" strokeWidth="5" />
           <path d="M430 150 H510" stroke="var(--text)" strokeWidth="5" />
           <path d="M370 150 l18 -20 M430 150 l-18 20" stroke="var(--danger)" strokeWidth="4" />
-          <text x="400" y="162" textAnchor="middle" fontSize="34" fontWeight="700" fill="var(--danger)">✗</text>
+          <text x="400" y="162" textAnchor="middle" fontSize="34" fontWeight="700" fill="var(--danger-text)">✗</text>
           <Caption x={400} y={112} color="var(--danger)">{t('Line is dead', 'Network partition')}</Caption>
           <Badge x={400} y={84} n={2} />
 
@@ -98,7 +98,7 @@ export function NoticeBoardIllustration() {
           <Person x={720} y={130} color="#94a3b8" scale={1.4} />
           <text x="470" y="95" textAnchor="middle" fontSize="20" fill="var(--accent-strong)">✓</text>
           <text x="600" y="165" textAnchor="middle" fontSize="20" fill="var(--accent-strong)">✓</text>
-          <text x="720" y="95" textAnchor="middle" fontSize="22" fontWeight="700" fill="var(--warn)">?</text>
+          <text x="720" y="95" textAnchor="middle" fontSize="22" fontWeight="700" fill="var(--warn-text)">?</text>
           <Arrow d="M495 140 L570 185" />
           <Arrow d="M628 185 L692 145" dashed />
           <Person x={600} y={320} color="#0ea5e9" scale={1.4} />

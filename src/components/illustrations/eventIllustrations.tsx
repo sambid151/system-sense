@@ -64,7 +64,7 @@ export function ReturnedMailIllustration() {
       {(t) => (
         <>
           <Paper x={60} y={150} />
-          <text x="82" y="138" textAnchor="middle" fontSize="22" fontWeight="700" fill="var(--danger)">✗</text>
+          <text x="82" y="138" textAnchor="middle" fontSize="22" fontWeight="700" fill="var(--danger-text)">✗</text>
           <Caption x={82} y={212}>{t('Letter', 'Message')}</Caption>
           <Badge x={55} y={150} n={1} />
           <Arrow d="M112 166 H190" />

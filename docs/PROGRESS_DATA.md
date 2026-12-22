@@ -124,6 +124,18 @@ it when the tab goes.
 * **When this tab's copy stays behind** for 5 s, nothing is written. The change stays pending, the message shows, and it
   is tried again when storage next changes or another change is made.
 
+**After a crash or a full disk (checked in Phase 6D).** The record is written first and the pending keys are removed
+afterwards, in the order they were made. A tab that dies between the two leaves keys whose changes the record already
+holds; the next writer applies them again, which changes nothing, because every change is idempotent (a first read
+or solve time is kept, the best quiz score is kept, a bookmark is set to what was asked for, a lesson visit within a
+minute of the same one is skipped). Leftover changes are always replayed in order together with any newer ones, so a
+bookmark added and then removed ends removed. A reset, import or restore removes the earlier keys itself and records a
+cut-off, so a key that survives (say, the cut-off could not be stored) still cannot bring an old change back.
+If the record cannot be written, the pending keys stay and nothing is lost; if a pending key cannot be written, the
+record is still written from memory; if neither can, the change shows on screen with an "unsaved" message and is
+retried on the next change. Two tabs acting in the same millisecond cannot be ordered; the later is then counted as
+earlier, which for a reset means it goes into the safety copy rather than being lost.
+
 ### Where this does not reach
 
 * Browsers without Web Locks, and pages served over plain HTTP from a host other than localhost. There, each change is

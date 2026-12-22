@@ -140,8 +140,9 @@ export function Layout() {
             </button>
           </div>
         </div>
+        {/* The header is pinned, so a menu taller than the screen (a phone held sideways, 200% zoom) scrolls in the space under it. */}
         {menuOpen && (
-          <nav aria-label="Mobile" className="grid gap-1 border-t border-line px-4 py-3 lg:hidden">
+          <nav aria-label="Mobile" className="grid max-h-[calc(100dvh-4rem)] gap-1 overflow-y-auto overscroll-contain border-t border-line px-4 py-3 lg:hidden">
             {NAV.map((n) => (
               <NavLink key={n.to} to={n.to} end={n.end} className={linkClass}>
                 {n.label}

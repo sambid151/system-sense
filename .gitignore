@@ -22,3 +22,8 @@ pnpm-debug.log*
 .DS_Store
 Thumbs.db
 .vscode/
+
+# Playwright
+test-results/
+playwright-report/
+blob-report/

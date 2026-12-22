@@ -11,6 +11,9 @@ reference for the stored shape, how older data is migrated, and how backup and r
 | `systemsense:progress` | The live record: `{ "state": <ProgressData>, "version": 2 }` | `progressStorage.ts` |
 | `systemsense:progress:backup` | One automatic safety copy: `{ reason, savedAt, schemaVersion, data }` | `backupStorage.ts` |
 | `systemsense:progress:corrupt` | Raw text of a record that could not be read, parked instead of overwritten. A second, different one goes to `…:corrupt:<time>` | `progressStorage.ts` |
+| `systemsense:progress:rev` | A counter of locked writes of the record, used to tell whether a tab's copy is behind | `progressLock.ts` |
+| `systemsense:progress:pending:<order>-<random>` | One change not yet in the record. Removed once it is | `progressJournal.ts` |
+| `systemsense:progress:replaced` | When the record was last reset, imported or restored; older pending changes are dropped | `progressJournal.ts` |
 | `systemsense:theme` | Theme preference. Separate from progress and never touched by migration, import or reset | `theme.ts` |
 
 ## Schema
@@ -97,39 +100,41 @@ following never writes, so tabs cannot loop.
 
 ### Taking turns (Web Locks)
 
-Where the browser has `navigator.locks` (Chrome and Edge 69+, Firefox 96+, Safari and iOS Safari 15.4+ — "widely
-available" since March 2022 — and only in a secure context, so HTTPS or localhost),
-every write of the progress record happens while holding the exclusive lock `systemsense:progress`: lesson, lab, quiz,
-bookmark and resume changes, import, restore, reset, the upgrade of an old record, and the safety copies taken by all of
-these (`progressLock.ts`).
+Where the browser has `navigator.locks` (Chrome and Edge 69+, Firefox 96+, Safari and iOS Safari 15.4+, "widely
+available" since March 2022, and only in a secure context: HTTPS or localhost), **the record is written only while
+holding the exclusive lock `systemsense:progress`**. That covers lesson, lab, quiz, bookmark and resume changes, import,
+restore, reset, the upgrade of an old record, and the safety copies taken by all of these.
 
-A lock alone does not work. localStorage has no transactions, and each tab reads a cached copy that can still be behind
-when the lock is granted; neither specification promises otherwise. Locks themselves are shared accurately, so after
-writing, a tab holds a second lock named `systemsense:progress:written:<sequence>:<fingerprint of what it wrote>`. The next
-writer waits until its own copy matches the newest fingerprint before reading. The stored record is not changed by this.
+**A change is saved first, then put in the record.** The moment it is made it is written under its own
+`pending` key, which overwrites nothing. Whoever next holds the lock applies every pending change made before its turn,
+writes the record and removes those keys. So closing, reloading or crashing a tab loses nothing, and no write ever has
+to happen without the lock.
 
-* **Order.** Each change and each replacement asks for the lock on its own, and the browser grants in the order asked.
-  A change made before a reset is erased by it (and is in the safety copy); one made after it survives. Two
-  replacements apply in the order they were asked for, and the earlier result becomes the safety copy.
-* **On screen.** A change appears at once and is saved when its turn comes. Import, restore and reset report success
-  only after they are saved.
-* **Waiting limits.** A tab waits at most 2 s for the lock (another tab may be frozen). After that an ordinary change
-  is saved without it, and a replacement is refused with "Another tab is still saving". It waits at most 1 s for its
-  copy to catch up.
-* **Closing or hiding a tab** releases its locks. Changes still waiting are written immediately, without the lock, on
-  `pagehide` and when the tab becomes hidden (`visibilitychange`). Two events because no single one fires everywhere:
-  in WebKit under automation, closing a tab fires neither, so a change made in the last moments of such a tab, while
-  another tab holds the lock, can be lost.
+**Knowing a copy is current.** localStorage has no transactions, and each tab reads a cached copy that can be behind
+even when the lock is granted. After writing, a tab bumps `…:rev` and holds a second lock named
+`systemsense:progress:written:<rev>`. Locks are shared accurately, so the next writer waits until its own copy shows at
+least that number. A tab holds at most one such marker, lets it go when a later write arrives, and the browser releases
+it when the tab goes.
 
-### Where turns are not taken
+* **Order.** Each change and replacement asks for the lock on its own, and the browser grants in the order asked. A
+  change made before a reset is erased by it (and is in the safety copy); one made after it survives.
+* **On screen.** A change appears at once. Import, restore and reset report success only after they are saved.
+* **When another tab holds things up** (frozen, for example): a change waits as long as it takes, and after 2 s a
+  message says it is waiting. A replacement gives up after 2 s and changes nothing.
+* **When this tab's copy stays behind** for 5 s, nothing is written. The change stays pending, the message shows, and it
+  is tried again when storage next changes or another change is made.
 
-* Browsers without Web Locks, and pages served over plain HTTP from a host other than localhost.
-* Tabs still running a build from before this one. A build from before 6A also writes its whole memory over the record.
-* A change written as a tab is closing, or after the 2 s limit.
-* A tab closed within milliseconds of saving, while another saves: the next writer has no fingerprint to wait for.
+### Where this does not reach
 
-In these cases a tab whose write landed on top of another's, made from the same record, merges the two
-(`mergeProgress.ts`; an empty record wins). That helps with two tabs but is not a guarantee.
+* Browsers without Web Locks, and pages served over plain HTTP from a host other than localhost. There, each change is
+  applied to the stored record at once, and two tabs writing in the same instant can still collide.
+* Tabs still running an older build. A build from before 6A writes its whole memory over the record. Builds from 6A on
+  apply changes to the record but do not take turns (or, for 6A.1, can write after a 2 s wait without the lock). A tab
+  on top of such a collision merges the two records (`mergeProgress.ts`; an empty record wins).
+* A tab closed within milliseconds of writing, while another writes: its marker goes with it, so the other tab does not
+  know to wait for that last write.
+* A change left pending by a crashed tab is only added when another change is made or the app is opened again.
+* In WebKit, closing a tab may run no page events. That no longer matters: nothing needs to happen as a tab closes.
 
 ## Writes that fail
 

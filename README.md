@@ -21,6 +21,8 @@ npm install
 npm run dev        # http://localhost:5173
 npm test           # content checks + every simulation challenge is solvable
 npm run build      # static site in dist/
+npm run typecheck  # app and test types
+npm run test:e2e:smoke  # quick browser check; all browser tests: see e2e/README.md
 ```
 
 The build uses hash routing and relative asset paths, so `dist/` works from any static host (GitHub Pages, Netlify, Vercel, S3) without server rewrites.

@@ -6,6 +6,7 @@ const MESSAGE: Record<Exclude<StorageStatus, 'ok'>, string> = {
   newer: 'Your saved progress was written by a newer version of SystemSense. It is left exactly as it is, and nothing you do in this tab will be saved. Reload to get the newer version.',
   blocked: 'Your saved progress could not be read or copied aside. It is left exactly as it is, and nothing you do in this tab will be saved.',
   unavailable: 'This browser is not allowing storage, so your progress will be lost when you close this tab.',
+  waiting: 'Your latest progress is waiting for another SystemSense tab. It is kept, and will be added to your record when that tab responds. Closing your other SystemSense tabs also does it.',
   unsaved: 'Your latest progress could not be saved (browser storage may be full or blocked). Export it from the Progress page to keep it.',
 };
 

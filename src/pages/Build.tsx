@@ -76,9 +76,12 @@ export function Build() {
 
       {/* On a tall narrow screen the goals stay in view while the settings below them are changed. */}
       <section aria-labelledby="goals-heading" className="z-20 mb-6 rounded-panel border border-line bg-surface p-3 shadow-card [@media(max-width:1023px)_and_(min-height:640px)]:sticky [@media(max-width:1023px)_and_(min-height:640px)]:top-16 sm:p-4">
-        <h2 id="goals-heading" className="text-sm font-semibold text-ink">
-          <span role="status">Goals: {goals.filter((g) => g.ok).length} of {goals.length} met</span>
-        </h2>
+        {/* The live region wraps the heading: inside it, the heading would have no accessible name. */}
+        <div role="status">
+          <h2 id="goals-heading" className="text-sm font-semibold text-ink">
+            Goals: {goals.filter((g) => g.ok).length} of {goals.length} met
+          </h2>
+        </div>
         <ul className="mt-2 grid gap-1 sm:grid-cols-3 sm:gap-3">
           {goals.map((g) => (
             <Goal key={g.label} {...g} />

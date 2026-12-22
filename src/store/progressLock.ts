@@ -2,18 +2,21 @@
  * Makes tabs take turns writing progress, using the Web Locks API.
  *
  * A lock alone is not enough: each tab reads its own cached copy of localStorage, which can still be behind when the
- * lock is granted. Locks themselves are shared accurately between tabs, so each writer leaves a second lock whose
- * name carries a fingerprint of what it wrote. The next writer waits until its own copy matches before reading.
- * Nothing is added to the stored record.
+ * lock is granted. So every locked write bumps a counter kept beside the record, and the writer then holds a second
+ * lock naming that number. Locks are shared accurately between tabs, so the next writer knows which number to wait for
+ * before it reads. It never writes over a copy it knows to be behind. The record itself is not changed by any of this.
  */
 import { STORAGE_KEY } from './progressStorage';
 
 const WRITE_LOCK = 'systemsense:progress';
 const MARK = 'systemsense:progress:written:';
-/** Longest wait for another tab to finish, for example one the browser has frozen. */
-export const ACQUIRE_TIMEOUT_MS = 2_000;
-/** Longest wait for this tab's copy of storage to catch up. */
-export const FRESH_TIMEOUT_MS = 1_000;
+/** Counts locked writes of the record. Older builds leave it alone, which is safe: they only ever write afterwards. */
+const REVISION_KEY = `${STORAGE_KEY}:rev`;
+/** Longest wait for this tab's copy of storage to catch up before giving up without writing. */
+export const FRESH_TIMEOUT_MS = 5_000;
+
+/** This tab's copy of storage never caught up, so nothing was written. */
+export class NotFresh extends Error {}
 
 /** Null where locks do not exist: older browsers, and pages not served over HTTPS or from localhost. */
 export function lockManager(): LockManager | null {
@@ -24,68 +27,59 @@ export function lockManager(): LockManager | null {
   }
 }
 
-function fingerprint(text: string): string {
-  let h = 2166136261;
-  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619);
-  return `${text.length}.${h >>> 0}`;
-}
-
-function record(): string {
+function read(key: string): string | null {
   try {
-    return localStorage.getItem(STORAGE_KEY) ?? '';
+    return localStorage.getItem(key);
   } catch {
-    return '';
+    return null;
   }
 }
+const revision = () => Number(read(REVISION_KEY)) || 0;
+/** Storage emptied by someone: there is nothing left that a write could destroy. */
+const cleared = () => read(STORAGE_KEY) === null && read(REVISION_KEY) === null;
 
-/** The marker this tab holds for its own latest write. */
-let held: { print: string; release: () => void } | null = null;
+/** The marker this tab holds for its own latest write. A tab holds at most one. */
+let held: { rev: number; release: () => void } | null = null;
 
 export function releaseMarker(): void {
   held?.release();
   held = null;
 }
 
-/** Another tab has written since: our marker no longer describes the record. */
+/** A later write has arrived, or storage was emptied: our marker no longer says anything. */
 export function releaseIfSuperseded(): void {
-  if (held && held.print !== fingerprint(record())) releaseMarker();
+  if (held && (revision() > held.rev || cleared())) releaseMarker();
 }
 
-async function latestMark(locks: LockManager): Promise<{ seq: number; print: string } | null> {
+async function latestMark(locks: LockManager): Promise<number> {
   const { held: all = [] } = await locks.query();
-  let best: { seq: number; print: string } | null = null;
-  for (const { name } of all) {
-    if (!name?.startsWith(MARK)) continue;
-    const [seq, print] = name.slice(MARK.length).split(':');
-    if (!best || Number(seq) > best.seq) best = { seq: Number(seq), print };
-  }
-  return best;
+  return all.reduce((max, { name }) => (name?.startsWith(MARK) ? Math.max(max, Number(name.slice(MARK.length)) || 0) : max), 0);
 }
 
-/** Wait for the write the marker describes to reach this tab. Gives up after a while: an old build leaves no marker. */
-function arrival(print: string): Promise<void> {
-  if (fingerprint(record()) === print) return Promise.resolve();
+/** Wait for write number `rev` to reach this tab. */
+function arrival(rev: number): Promise<boolean> {
+  const fresh = () => revision() >= rev || cleared();
+  if (fresh()) return Promise.resolve(true);
   return new Promise((resolve) => {
-    const done = () => {
+    const done = (ok: boolean) => {
       window.removeEventListener('storage', check);
       clearTimeout(timer);
-      resolve();
+      resolve(ok);
     };
     const check = () => {
-      if (fingerprint(record()) === print) done();
+      if (fresh()) done(true);
     };
-    const timer = setTimeout(done, FRESH_TIMEOUT_MS);
+    const timer = setTimeout(() => done(fresh()), FRESH_TIMEOUT_MS);
     window.addEventListener('storage', check);
   });
 }
 
-async function leaveMark(locks: LockManager, seq: number, text: string): Promise<void> {
-  const print = fingerprint(text);
+async function leaveMark(locks: LockManager, rev: number): Promise<void> {
   const previous = held;
   await new Promise<void>((granted, failed) => {
     locks
-      .request(`${MARK}${seq}:${print}`, { mode: 'shared' }, () => new Promise<void>((release) => {
-        held = { print, release };
+      .request(`${MARK}${rev}`, { mode: 'shared' }, () => new Promise<void>((release) => {
+        held = { rev, release };
         granted();
       }))
       .catch(failed);
@@ -95,34 +89,28 @@ async function leaveMark(locks: LockManager, seq: number, text: string): Promise
 
 /**
  * Run `task`, which reads and writes the record, while no other tab is doing so and after this tab has caught up.
- * Rejects without running the task if the lock cannot be had in time.
+ * Rejects without running the task if the signal aborts the wait for the lock, or this tab cannot catch up.
  */
-export async function withWriteLock<T>(locks: LockManager, task: () => T): Promise<T> {
-  const abort = new AbortController();
-  const timer = setTimeout(() => abort.abort(), ACQUIRE_TIMEOUT_MS);
-  try {
-    return await locks.request(WRITE_LOCK, { signal: abort.signal }, async () => {
-      clearTimeout(timer);
-      let mark: Awaited<ReturnType<typeof latestMark>> = null;
+export function withWriteLock<T>(locks: LockManager, task: () => T, signal?: AbortSignal): Promise<T> {
+  return locks.request(WRITE_LOCK, signal ? { signal } : {}, async () => {
+    let mark = 0;
+    try {
+      mark = await latestMark(locks);
+    } catch {
+      /* no way to ask: carry on with what this tab has */
+    }
+    if (mark && !(await arrival(mark))) throw new NotFresh();
+    const before = read(STORAGE_KEY);
+    const result = task();
+    if (read(STORAGE_KEY) !== before) {
       try {
-        mark = await latestMark(locks);
-        if (mark) await arrival(mark.print);
+        const rev = Math.max(revision(), mark) + 1;
+        localStorage.setItem(REVISION_KEY, String(rev));
+        await leaveMark(locks, rev);
       } catch {
-        /* no way to tell; carry on with what this tab has */
+        /* the record is written; only the next writer loses the hint */
       }
-      const before = record();
-      const result = task();
-      const after = record();
-      if (after !== before) {
-        try {
-          await leaveMark(locks, (mark?.seq ?? 0) + 1, after);
-        } catch {
-          /* the write is made; only the next writer loses the hint */
-        }
-      }
-      return result;
-    });
-  } finally {
-    clearTimeout(timer);
-  }
+    }
+    return result;
+  });
 }

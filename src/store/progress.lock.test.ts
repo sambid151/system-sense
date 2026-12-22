@@ -8,6 +8,8 @@ import { emptyProgress, type ProgressData } from './progressData';
 import { envelope, V1_PARTIAL, V2_FULL } from './progressFixtures';
 
 const KEY = 'systemsense:progress';
+const REV = 'systemsense:progress:rev';
+const PENDING = 'systemsense:progress:pending:';
 
 interface Held {
   name: string;
@@ -66,15 +68,8 @@ let writes: number;
 let failWrite: (key: string) => boolean;
 let locks: FakeLocks;
 let listeners: Record<string, ((event: unknown) => void)[]>;
-let documentListeners: Record<string, ((event: unknown) => void)[]>;
-let visibility: string;
 
 const fire = (type: string, event: unknown = {}) => [...(listeners[type] ?? [])].forEach((l) => l(event));
-/** Hide the tab, as a browser does before discarding or closing it. */
-const hide = () => {
-  visibility = 'hidden';
-  [...(documentListeners.visibilitychange ?? [])].forEach((l) => l({}));
-};
 
 async function openTab() {
   vi.resetModules();
@@ -84,6 +79,13 @@ async function openTab() {
 const raw = () => map.get(KEY) ?? null;
 const saved = () => JSON.parse(map.get(KEY) as string).state as ProgressData;
 const keys = (o: object) => Object.keys(o).sort();
+const pending = () => [...map.keys()].filter((k) => k.startsWith(PENDING));
+const markers = () => locks.held.filter((l) => l.name.startsWith('systemsense:progress:written:'));
+/** Put storage back as a tab that has not yet received the latest write sees it. */
+const behind = (record: string | null, rev: string | null) => {
+  for (const [k, v] of [[KEY, record], [REV, rev]] as const) if (v === null) map.delete(k);
+  else map.set(k, v);
+};
 /** Take the write lock and keep it, like a tab the browser has frozen. */
 function holdWriteLock() {
   let release!: () => void;
@@ -97,8 +99,6 @@ beforeEach(() => {
   failWrite = () => false;
   locks = new FakeLocks();
   listeners = {};
-  documentListeners = {};
-  visibility = 'visible';
   vi.stubGlobal('localStorage', {
     getItem: (k: string) => map.get(k) ?? null,
     setItem: (k: string, v: string) => {
@@ -107,14 +107,12 @@ beforeEach(() => {
       map.set(k, v);
     },
     removeItem: (k: string) => void map.delete(k),
+    get length() {
+      return map.size;
+    },
+    key: (i: number) => [...map.keys()][i] ?? null,
   });
   vi.stubGlobal('navigator', { locks });
-  vi.stubGlobal('document', {
-    addEventListener: (type: string, l: (event: unknown) => void) => (documentListeners[type] ??= []).push(l),
-    get visibilityState() {
-      return visibility;
-    },
-  });
   vi.stubGlobal('window', {
     addEventListener: (type: string, l: (event: unknown) => void) => (listeners[type] ??= []).push(l),
     removeEventListener: (type: string, l: (event: unknown) => void) => (listeners[type] = (listeners[type] ?? []).filter((x) => x !== l)),
@@ -206,58 +204,155 @@ describe('saving under a lock', () => {
     expect(keys(saved().read)).toEqual(['caching', 'quorums']);
   });
 
-  it('saves anyway, and refuses to replace, when another tab never lets go', async () => {
+  it('never writes without the lock: it says the change is waiting, keeps it, and writes it when the lock is free', async () => {
     vi.useFakeTimers();
     map.set(KEY, envelope(V2_FULL, 2));
-    holdWriteLock();
+    const release = holdWriteLock();
     const a = await openTab();
     a.state().markRead('caching');
     const reset = a.state().reset();
-    await vi.advanceTimersByTimeAsync(2_100);
+    await vi.advanceTimersByTimeAsync(60_000);
     expect((await reset).ok).toBe(false);
+    expect(saved()).toEqual(V2_FULL);
+    expect(a.state().storageStatus).toBe('waiting');
+    expect(a.state().read.caching).toBeTypeOf('number');
+    expect(pending()).toHaveLength(1);
+    release();
+    await a.settled();
     expect(keys(saved().read)).toEqual(['caching', 'load-balancing']);
     expect(saved().quiz).toEqual(V2_FULL.quiz);
+    expect(a.state().storageStatus).toBe('ok');
+    expect(pending()).toEqual([]);
   });
 
-  it('writes waiting changes straight away when the page is closed', async () => {
+  it('keeps a change from a tab that closed, crashed or reloaded before writing it', async () => {
     holdWriteLock();
     const a = await openTab();
     a.state().recordQuiz('caching', 3, 3);
-    expect(raw()).toBeNull();
+    a.state().toggleBookmark('raft');
+    // The tab is gone, with its lock requests: nothing of it runs again.
     fire('pagehide');
+    locks = new FakeLocks();
+    vi.stubGlobal('navigator', { locks });
+    expect(raw()).toBeNull();
+    const reopened = await openTab();
+    expect(reopened.state().quiz.caching.correct).toBe(3);
+    await reopened.settled();
     expect(saved().quiz.caching.correct).toBe(3);
-    expect(writes).toBe(1);
+    expect(keys(saved().bookmarks)).toEqual(['raft']);
+    expect(pending()).toEqual([]);
   });
 
-  it('leaves a marker describing its write, and drops it when the page is closed', async () => {
+  it('lets another tab’s next change carry along one left behind', async () => {
+    map.set(`${PENDING}1-x`, JSON.stringify({ v: 2, order: 1, op: { type: 'read', slug: 'left-behind', at: 1 } }));
+    const a = await openTab();
+    await a.settled();
+    a.state().markRead('caching');
+    await a.settled();
+    expect(keys(saved().read)).toEqual(['caching', 'left-behind']);
+    expect(pending()).toEqual([]);
+  });
+
+  it('does not bring back a change left behind before a reset', async () => {
+    map.set(KEY, envelope(V2_FULL, 2));
+    const a = await openTab();
+    expect((await a.state().reset()).ok).toBe(true);
+    // Turns up late, as if from a tab that crashed before the reset.
+    map.set(`${PENDING}1-x`, JSON.stringify({ v: 2, order: 1, op: { type: 'read', slug: 'ghost', at: 1 } }));
+    a.state().markRead('caching');
+    await a.settled();
+    expect(keys(saved().read)).toEqual(['caching']);
+  });
+
+  it('ignores saved changes that do not pass the progress rules', async () => {
+    map.set(`${PENDING}1-a`, JSON.stringify({ v: 2, order: 1, op: { type: 'read', slug: '__proto__', at: 1 } }));
+    map.set(`${PENDING}2-b`, JSON.stringify({ v: 2, order: 2, op: { type: 'quiz', slug: 'caching', correct: 9, total: 3, at: 1 } }));
+    map.set(`${PENDING}3-c`, '{broken');
     const a = await openTab();
     a.state().markRead('caching');
     await a.settled();
-    a.state().markRead('quorums');
+    expect(keys(saved().read)).toEqual(['caching']);
+    expect(saved().quiz).toEqual({});
+  });
+
+  it('holds at most one marker per tab, drops superseded ones, and leaves none behind', async () => {
+    const a = await openTab();
+    a.state().markRead('one');
     await a.settled();
-    const markers = () => locks.held.filter((l) => l.name.startsWith('systemsense:progress:written:'));
-    expect(markers().map((l) => l.name.split(':')[3])).toEqual(['2']);
+    a.state().markRead('two');
+    await a.settled();
+    expect(markers().map((l) => l.name)).toEqual(['systemsense:progress:written:2']);
+    const b = await openTab();
+    b.state().markRead('three');
+    await b.settled();
+    // Each tab in this file shares the fake window, so the event reaches both: the older marker is let go.
+    fire('storage', { key: KEY, oldValue: null, newValue: raw() });
+    await new Promise((r) => setTimeout(r));
+    expect(markers().map((l) => l.name)).toEqual(['systemsense:progress:written:3']);
     fire('pagehide');
-    await Promise.resolve();
     await new Promise((r) => setTimeout(r));
     expect(markers()).toEqual([]);
   });
 
-  it('waits for this tab’s copy to catch up with the marker before reading', async () => {
+  it('stops writing once everything is saved, however many storage events arrive', async () => {
+    const a = await openTab();
+    const b = await openTab();
+    a.state().markRead('one');
+    b.state().markRead('two');
+    await Promise.all([a.settled(), b.settled()]);
+    const count = writes;
+    for (let i = 0; i < 20; i++) fire('storage', { key: KEY, oldValue: raw(), newValue: raw() });
+    await Promise.all([a.settled(), b.settled()]);
+    expect(writes).toBe(count);
+  });
+
+  it('waits for this tab’s copy to catch up before reading', async () => {
     const a = await openTab();
     a.state().markRead('caching');
     await a.settled();
-    const current = raw() as string;
-    // A tab whose copy of storage is still behind: it has not received the write yet.
-    map.delete(KEY);
+    const [record, rev] = [raw() as string, map.get(REV) as string];
+    behind(null, '0');
     const b = await openTab();
     b.state().markRead('quorums');
     await new Promise((r) => setTimeout(r, 20));
     expect(raw()).toBeNull();
-    map.set(KEY, current);
-    fire('storage', { key: KEY, oldValue: null, newValue: current });
+    behind(record, rev);
+    fire('storage', { key: REV, oldValue: '0', newValue: rev });
     await b.settled();
     expect(keys(saved().read)).toEqual(['caching', 'quorums']);
+  });
+
+  it('writes nothing over a copy that never catches up, says so, and saves once it does', async () => {
+    vi.useFakeTimers();
+    const a = await openTab();
+    a.state().markRead('caching');
+    await a.settled();
+    const [record, rev] = [raw() as string, map.get(REV) as string];
+    const stale = envelope(V2_FULL, 2);
+    behind(stale, '0');
+    const b = await openTab();
+    b.state().markRead('quorums');
+    const replace = b.state().replaceProgress(emptyProgress(), 'import');
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(raw()).toBe(stale);
+    expect((await replace).ok).toBe(false);
+    expect(b.state().storageStatus).toBe('waiting');
+    expect(pending()).toHaveLength(1);
+    behind(record, rev);
+    fire('storage', { key: REV, oldValue: '0', newValue: rev });
+    await b.settled();
+    expect(keys(saved().read)).toEqual(['caching', 'quorums']);
+  });
+
+  it('does not wait for a write that an older build, without the counter, has since replaced', async () => {
+    const a = await openTab();
+    a.state().markRead('caching');
+    await a.settled();
+    map.set(KEY, envelope(V2_FULL, 2));
+    const b = await openTab();
+    b.state().markRead('quorums');
+    await b.settled();
+    expect(keys(saved().read)).toEqual(['load-balancing', 'quorums']);
   });
 
   it('upgrades an old record under the lock, after copying it', async () => {
@@ -283,13 +378,13 @@ describe('saving under a lock', () => {
   });
 });
 
-describe('a tab being hidden', () => {
-  it('writes waiting changes when the tab is hidden, not only when it closes', async () => {
+describe('a tab going away', () => {
+  it('writes nothing just because it is hidden or closing while another tab holds the lock', async () => {
     holdWriteLock();
     const a = await openTab();
     a.state().toggleBookmark('raft');
+    fire('pagehide');
     expect(raw()).toBeNull();
-    hide();
-    expect(keys(saved().bookmarks)).toEqual(['raft']);
+    expect(pending()).toHaveLength(1);
   });
 });

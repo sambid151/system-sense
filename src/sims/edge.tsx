@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import type { SimProps } from '../types';
 import { createRng } from '../lib/random';
-import { Outcome, Segmented, SimShell, Slider, Toggle, useChallenge } from './kit';
+import { AxisLabels, Outcome, Segmented, SimShell, Slider, Toggle, useChallenge } from './kit';
 
 /* ---------------------------------------------------------------- CDN edge cache */
 
@@ -135,12 +135,12 @@ export function DnsFailoverSim({ onSolve }: SimProps) {
       ]}
       hint="Detection = check interval × failures needed. After the record changes, each resolver keeps the old answer until its cached copy expires, which takes up to one TTL."
     >
-      <svg viewBox="0 0 600 130" className="w-full rounded-xl bg-surface-2" preserveAspectRatio="none" role="img" aria-label="Share of users moved over time">
-        <line x1={(90 / maxT) * 600} x2={(90 / maxT) * 600} y1={0} y2={120} stroke="var(--accent)" strokeDasharray="4 4" />
-        <polyline fill="none" stroke="var(--primary)" strokeWidth={2.5} points={r.curve.map((c) => `${(c.t / maxT) * 600},${115 - c.moved * 105}`).join(' ')} />
-        <text x={(90 / maxT) * 600 + 4} y={12} className="fill-[var(--accent-strong)] text-[10px]">90 s target</text>
+      <svg viewBox="0 0 600 120" className="h-32 w-full rounded-xl bg-surface-2" preserveAspectRatio="none" role="img" aria-label="Share of users moved over time">
+        <line x1={(90 / maxT) * 600} x2={(90 / maxT) * 600} y1={0} y2={120} stroke="var(--accent)" strokeWidth={2} strokeDasharray="4 4" vectorEffect="non-scaling-stroke" />
+        <polyline fill="none" stroke="var(--primary)" strokeWidth={2.5} vectorEffect="non-scaling-stroke" points={r.curve.map((c) => `${(c.t / maxT) * 600},${115 - c.moved * 105}`).join(' ')} />
       </svg>
-      <p className="mt-1 text-xs text-muted">Share of users sent to the healthy region, over {Math.round(maxT)} s.</p>
+      <AxisLabels labels={[{ at: 0, text: '0 s' }, { at: 1, text: `${Math.round(maxT)} s` }]} />
+      <p className="mt-1 text-xs text-muted">Purple: share of users sent to the healthy region. Green dashed line: the 90 s target.</p>
       <Outcome>
         {r.t95 > 90
           ? 'Detection plus cached answers keep users pointed at the dead region for too long.'
@@ -238,14 +238,14 @@ export function ConnectionsHolSim({ onSolve }: SimProps) {
       <div className="space-y-1">
         {r.fetches.map((f) => (
           <div key={f.name} className="flex items-center gap-2">
-            <span className={`w-24 shrink-0 truncate font-mono text-[11px] ${f.critical ? 'text-ink' : 'text-muted'}`}>{f.name}</span>
+            <span className={`w-24 shrink-0 truncate font-mono text-xs ${f.critical ? 'text-ink' : 'text-muted'}`}>{f.name}</span>
             <div className="relative h-4 flex-1 rounded bg-surface-2">
               <div
                 className={`absolute h-4 rounded ${f.stalled ? 'bg-danger' : f.critical ? 'bg-primary' : 'bg-muted/50'}`}
                 style={{ left: `${(f.start / total) * 100}%`, width: `${Math.max(1, ((f.end - f.start) / total) * 100)}%` }}
               />
             </div>
-            <span className="w-14 shrink-0 text-right font-mono text-[10px] text-muted">{f.end} ms</span>
+            <span className="w-14 shrink-0 text-right font-mono text-xs text-muted">{f.end} ms</span>
           </div>
         ))}
       </div>

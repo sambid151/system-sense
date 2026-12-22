@@ -151,7 +151,7 @@ export function SagaSim({ onSolve }: SimProps) {
               <p className="font-semibold text-ink">{i + 1}. {s.action}</p>
               <p className="mt-1 text-xs text-muted">{failed ? 'Failed: service said no' : isUndone ? 'Compensated' : done ? 'Done (committed)' : 'Not started'}</p>
               {done && !isUndone && (
-                <button type="button" onClick={() => compensate(i)} className="mt-2 w-full rounded-lg border border-primary/40 bg-primary-soft px-2 py-1 text-xs font-medium text-primary hover:bg-primary hover:text-white">
+                <button type="button" onClick={() => compensate(i)} className="mt-2 w-full rounded-lg border border-primary/40 bg-primary-soft px-2 py-1 text-xs font-medium text-primary hover:bg-primary-fill hover:text-on-primary">
                   {s.undo}
                 </button>
               )}

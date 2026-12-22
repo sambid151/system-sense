@@ -15,7 +15,7 @@ export function LoadFailed() {
     <EmptyState
       title="This content did not load"
       action={
-        <button type="button" onClick={() => window.location.reload()} className="rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-white hover:bg-primary-strong">
+        <button type="button" onClick={() => window.location.reload()} className="rounded-xl bg-primary-fill px-4 py-2 text-sm font-semibold text-on-primary hover:bg-primary-fill-hover">
           Reload the page
         </button>
       }

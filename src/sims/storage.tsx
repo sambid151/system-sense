@@ -78,7 +78,7 @@ export function BTreeSim({ onSolve }: SimProps) {
           <div key={i} className="rounded-lg border border-line bg-surface-2 p-1">
             <div className="flex gap-0.5">
               {Array.from({ length: capacity }, (_, j) => (
-                <span key={j} className={`flex h-7 w-7 items-center justify-center rounded text-[10px] font-mono ${leaf[j] !== undefined ? 'bg-primary text-white' : 'bg-surface text-muted'}`}>
+                <span key={j} className={`flex h-7 w-7 items-center justify-center rounded text-xs font-mono ${leaf[j] !== undefined ? 'bg-primary-fill text-on-primary' : 'bg-surface text-muted'}`}>
                   {leaf[j] ?? ''}
                 </span>
               ))}
@@ -193,7 +193,7 @@ export function LsmSim({ onSolve }: SimProps) {
         {tables.map((t, i) => (
           <div key={i} className="flex flex-col items-center gap-1">
             <div className="w-8 rounded-md bg-primary/80" style={{ height: `${12 + (t.size / maxSize) * 110}px` }} title={`${t.size} keys`} />
-            <span className="font-mono text-[9px] text-muted">{t.label}</span>
+            <span className="font-mono text-xs text-muted">{t.label}</span>
           </div>
         ))}
         {tables.length === 0 && <p className="text-sm text-muted">No tables yet.</p>}
@@ -257,7 +257,7 @@ export function BloomSim({ onSolve }: SimProps) {
             <span className="font-medium text-ink">Test a word</span>
             <input value={query} onChange={(e) => setQuery(e.target.value)} className="mt-1 w-full rounded-lg border border-line bg-surface px-2 py-1.5 text-sm text-ink focus:border-primary focus:outline-none" />
           </label>
-          <p className={`text-xs font-medium ${maybe ? (reallyIn ? 'text-accent-strong' : 'text-warn') : 'text-muted'}`}>
+          <p className={`text-xs font-medium ${maybe ? (reallyIn ? 'text-accent-strong' : 'text-warn-text') : 'text-muted'}`}>
             {query ? (maybe ? (reallyIn ? 'Maybe present, and it really is.' : 'Maybe present, but it is NOT: a false positive.') : 'Definitely not present.') : ''}
           </p>
         </>
@@ -274,7 +274,7 @@ export function BloomSim({ onSolve }: SimProps) {
         {bits.map((b, i) => (
           <div
             key={i}
-            className={`flex aspect-square items-center justify-center rounded text-[9px] font-mono ${b ? 'bg-primary text-white' : 'bg-surface-2 text-muted'} ${qPos.includes(i) ? 'ring-2 ring-accent' : ''}`}
+            className={`flex aspect-square items-center justify-center rounded text-xs font-mono ${b ? 'bg-primary-fill text-on-primary' : 'bg-surface-2 text-muted'} ${qPos.includes(i) ? 'ring-2 ring-accent' : ''}`}
           >
             {b ? 1 : 0}
           </div>

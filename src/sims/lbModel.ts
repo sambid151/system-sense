@@ -51,6 +51,38 @@ export interface LbState {
 
 export const DEFAULT_CONFIG: LbConfig = { algorithm: 'round-robin', servers: 4, rate: 28, capacity: 10, slowServer: false, healthChecks: true };
 
+const ALGORITHMS: readonly LbAlgorithm[] = ['round-robin', 'random', 'least-conn', 'two-choices'];
+/** The ranges the sliders allow. Saved values outside them are not trusted: servers sizes an array and rate sets how much work a tick does. */
+const LIMITS = { servers: [2, 6], rate: [5, 80], capacity: [5, 25] } as const;
+
+/**
+ * Read saved lab settings from stored text. Anything missing, of the wrong type or outside what the controls allow
+ * falls back to its default, field by field, so one bad value never costs the learner the good ones.
+ */
+export function parseConfig(text: string | null): LbConfig {
+  let saved: unknown;
+  try {
+    saved = JSON.parse(text ?? '{}');
+  } catch {
+    return { ...DEFAULT_CONFIG };
+  }
+  if (typeof saved !== 'object' || saved === null || Array.isArray(saved)) return { ...DEFAULT_CONFIG };
+  const s = saved as Record<string, unknown>;
+  const whole = (key: keyof typeof LIMITS): number => {
+    const v = s[key];
+    const [min, max] = LIMITS[key];
+    return typeof v === 'number' && Number.isInteger(v) && v >= min && v <= max ? v : DEFAULT_CONFIG[key];
+  };
+  return {
+    algorithm: ALGORITHMS.includes(s.algorithm as LbAlgorithm) ? (s.algorithm as LbAlgorithm) : DEFAULT_CONFIG.algorithm,
+    servers: whole('servers'),
+    rate: whole('rate'),
+    capacity: whole('capacity'),
+    slowServer: typeof s.slowServer === 'boolean' ? s.slowServer : DEFAULT_CONFIG.slowServer,
+    healthChecks: typeof s.healthChecks === 'boolean' ? s.healthChecks : DEFAULT_CONFIG.healthChecks,
+  };
+}
+
 export function createLbState(count: number): LbState {
   return {
     tick: 0,

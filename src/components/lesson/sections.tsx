@@ -19,9 +19,9 @@ export function EverydayAnalogy({ concept, lesson, Illustration }: { concept: Co
         <Bullets items={everyday.scenario} tone="accent" />
       </Panel>
       <Illustration />
-      <div className="overflow-x-auto rounded-2xl border border-line">
+      <div className="overflow-x-auto rounded-panel border border-line">
         <table className="w-full text-left text-sm max-sm:[&_td]:px-2 max-sm:[&_th]:px-2">
-          <thead className="bg-surface-2 text-xs tracking-wide text-muted uppercase">
+          <thead className="bg-surface-2 text-meta text-muted">
             <tr>
               <th scope="col" className="w-12 px-4 py-3">#</th>
               <th scope="col" className="px-4 py-3">Real life</th>
@@ -32,7 +32,7 @@ export function EverydayAnalogy({ concept, lesson, Illustration }: { concept: Co
             {everyday.mapping.map(([real, tech, num]) => (
               <tr key={real} className="border-t border-line">
                 <td className="px-4 py-3">
-                  <span className="flex size-6 items-center justify-center rounded-full bg-primary text-xs font-bold text-white">{num}</span>
+                  <span className="flex size-6 items-center justify-center rounded-full bg-primary-fill text-xs font-bold text-on-primary">{num}</span>
                 </td>
                 <td className="px-4 py-3 text-ink">{real}</td>
                 <td className="px-4 py-3 font-semibold text-primary">{tech}</td>
@@ -43,7 +43,7 @@ export function EverydayAnalogy({ concept, lesson, Illustration }: { concept: Co
       </div>
       <div className="grid gap-4 md:grid-cols-2">
         <Panel title="Why the analogy helps">
-          <p className="text-[15px] leading-relaxed text-ink/90">{everyday.why}</p>
+          <p className="text-[15px] leading-relaxed text-ink/90 sm:text-body">{everyday.why}</p>
         </Panel>
         <Panel className="border-warn/40 bg-warn/5">
           <h3 className="mb-3 flex items-center gap-2 font-semibold text-ink"><TriangleAlert className="size-4 text-warn" aria-hidden /> Where real systems differ</h3>
@@ -59,7 +59,7 @@ export function WhyNeed({ why }: { why: RichLesson['whyNeed'] }) {
     <div className="grid gap-4 md:grid-cols-3">
       {([['Without it', why.before, 'danger'], ['At scale', why.atScale, 'primary'], ['What you gain', why.benefits, 'accent']] as const).map(([title, items, tone]) => (
         <div key={title}>
-          <p className="mb-2 text-xs font-semibold tracking-wide text-muted uppercase">{title}</p>
+          <h3 className="mb-2 font-semibold text-ink">{title}</h3>
           <Bullets items={[...items]} tone={tone} />
         </div>
       ))}
@@ -109,16 +109,16 @@ export function RealWorld({ items }: { items: string[] }) {
 export function LessonEnd({ concept, lesson, takeawaysRef }: { concept: Concept; lesson: RichLesson; takeawaysRef: Ref<HTMLDivElement> }) {
   return (
     <>
-      <div id="quiz" className="scroll-mt-24">
+      <div id="quiz" className="scroll-mt-32 border-t border-line pt-6 sm:pt-8 lg:scroll-mt-24">
         <Quiz key={concept.slug} slug={concept.slug} questions={concept.quiz} />
       </div>
 
       <Section id="takeaways" icon={ListChecks} title="Key takeaways">
-        <div ref={takeawaysRef} className="rounded-2xl border border-primary/20 bg-primary-soft/60 p-6">
+        <div ref={takeawaysRef} className="rounded-panel border border-primary/20 bg-primary-soft/60 p-5 sm:p-6">
           <ul className="space-y-2">
             {lesson.takeaways.map((k) => (
-              <li key={k} className="flex gap-2 text-[15px] text-ink">
-                <CheckCircle2 className="mt-1 size-4 shrink-0 text-accent-strong" aria-hidden /> {k}
+              <li key={k} className="flex gap-2 text-[15px] text-ink sm:text-body">
+                <CheckCircle2 className="mt-1.5 size-4 shrink-0 text-accent-strong" aria-hidden /> {k}
               </li>
             ))}
           </ul>

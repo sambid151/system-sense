@@ -4,7 +4,7 @@ import type { RichLesson, Scene } from '../../types';
 import { SceneView } from '../SceneView';
 
 const BUTTON = 'inline-flex min-h-10 min-w-9 items-center justify-center rounded-lg border px-2 sm:min-w-10 sm:px-3 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-40';
-const ON = 'border-primary bg-primary text-white';
+const ON = 'border-primary bg-primary-fill text-on-primary';
 const OFF = 'border-line bg-surface text-ink hover:border-primary';
 
 /**
@@ -17,7 +17,7 @@ export function StepWalkthrough({ scene, steps, label }: { scene: Scene; steps: 
 
   return (
     <div className="space-y-3">
-      <SceneView scene={scene} label={label} activeStep={active} />
+      <SceneView scene={scene} label={label} activeStep={active} swipeHint={false} />
 
       <p className="text-sm font-semibold text-primary sm:hidden">Swipe the diagram, or tap its expand button, to see all of it →</p>
 
@@ -42,7 +42,7 @@ export function StepWalkthrough({ scene, steps, label }: { scene: Scene; steps: 
           return (
             <li key={s.title}>
               <button type="button" aria-pressed={on} onClick={() => setActive(on ? 0 : i + 1)} className={`flex w-full gap-3 rounded-2xl border p-4 text-left transition ${on ? 'border-primary bg-primary-soft/60' : 'border-line bg-surface hover:border-primary/50'}`}>
-                <span className={`flex size-7 shrink-0 items-center justify-center rounded-lg text-sm font-bold ${on ? 'bg-primary text-white' : 'bg-primary-soft text-primary'}`}>{i + 1}</span>
+                <span className={`flex size-7 shrink-0 items-center justify-center rounded-lg text-sm font-bold ${on ? 'bg-primary-fill text-on-primary' : 'bg-primary-soft text-primary'}`}>{i + 1}</span>
                 <span>
                   <span className="block font-semibold text-ink">{s.title}</span>
                   <span className="mt-0.5 block text-[15px] text-ink/80">{s.detail}</span>

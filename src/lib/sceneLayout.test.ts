@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CONCEPTS, LESSON_DATA } from '../data/all';
-import { EDGE_LABEL_HEIGHT, edgeGeometry, edgeLabelWidth, nodeBounds, nodeBox } from './sceneLayout';
+import { EDGE_LABEL_HEIGHT, MIN_RENDERED_TEXT_PX, SCENE_MIN_WIDTH, SCENE_TEXT, edgeGeometry, edgeLabelWidth, nodeBounds, nodeBox, placeEdgeLabels } from './sceneLayout';
 
 describe('concept pictures', () => {
   const scenes = CONCEPTS.flatMap((c) => [
@@ -26,29 +26,35 @@ describe('concept pictures', () => {
       }
   });
 
+  it.each(scenes.map((s) => [s.name, s.scene] as const))('%s shows every word of every box caption', (_name, scene) => {
+    for (const node of scene.nodes) expect(nodeBox(node).sub.join(' '), `caption of ${node.id} was cut short`).toBe(node.sub ?? '');
+  });
+
   it.each(scenes.map((s) => [s.name, s.scene] as const))('%s keeps arrow labels clear of boxes', (_name, scene) => {
-    const boxes = new Map(scene.nodes.map((node) => [node.id, nodeBox(node)]));
     const bounds = scene.nodes.map((node) => ({ id: node.id, ...nodeBounds(node) }));
-    const placed = (scene.edges ?? []).filter((edge) => edge.label).map((edge) => {
-      const c = edgeGeometry(edge, boxes.get(edge.from)!, boxes.get(edge.to)!).label;
-      return { text: edge.label!, x: c.x, y: c.y, w: edgeLabelWidth(edge.label) };
-    });
+    const spots = placeEdgeLabels(scene);
+    const placed = (scene.edges ?? []).flatMap((edge, i) => (edge.label && spots.has(i) ? [{ edge, x: spots.get(i)!.x, y: spots.get(i)!.y, w: edgeLabelWidth(edge.label) }] : []));
     placed.forEach((a, i) =>
       placed.slice(i + 1).forEach((b) => {
         const covered = Math.abs(a.x - b.x) < (a.w + b.w) / 2 - 2 && Math.abs(a.y - b.y) < EDGE_LABEL_HEIGHT - 2;
-        expect(covered, `labels “${a.text}” and “${b.text}” overlap`).toBe(false);
+        expect(covered, `labels “${a.edge.label}” and “${b.edge.label}” overlap`).toBe(false);
       }),
     );
-    for (const edge of scene.edges ?? []) {
-      if (!edge.label) continue;
-      const { label } = edgeGeometry(edge, boxes.get(edge.from)!, boxes.get(edge.to)!);
-      const w = edgeLabelWidth(edge.label);
-      const l = { left: label.x - w / 2, right: label.x + w / 2, top: label.y - EDGE_LABEL_HEIGHT / 2, bottom: label.y + EDGE_LABEL_HEIGHT / 2 };
+    for (const { edge, x, y, w } of placed) {
+      const l = { left: x - w / 2, right: x + w / 2, top: y - EDGE_LABEL_HEIGHT / 2, bottom: y + EDGE_LABEL_HEIGHT / 2 };
+      expect(l.left >= 0 && l.right <= 1000 && l.top >= 0 && l.bottom <= (scene.height ?? 520), `label “${edge.label}” leaves the canvas`).toBe(true);
       for (const b of bounds) {
         const overlap = l.left < b.right - 2 && b.left < l.right - 2 && l.top < b.bottom - 2 && b.top < l.bottom - 2;
         expect(overlap, `label “${edge.label}” (${edge.from} → ${edge.to}) covers ${b.id}`).toBe(false);
       }
     }
+  });
+});
+
+// The picture is never drawn narrower than SCENE_MIN_WIDTH, so this is the smallest text a reader can meet.
+describe('picture text size', () => {
+  it('renders every text size at 12 px or more at the narrowest width', () => {
+    for (const [name, size] of Object.entries(SCENE_TEXT)) expect((size * SCENE_MIN_WIDTH) / 1000, `${name} text`).toBeGreaterThanOrEqual(MIN_RENDERED_TEXT_PX);
   });
 });
 

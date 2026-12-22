@@ -1,9 +1,9 @@
-import { conceptStatus } from './progress';
+import { conceptStatus, type QuizRecord } from './progressData';
 
 export interface ProgressSnapshot {
   read: Record<string, number>;
   solved: Record<string, number>;
-  quiz: Record<string, { correct: number; total: number }>;
+  quiz: Record<string, QuizRecord>;
 }
 
 interface ConceptRef {
@@ -19,10 +19,13 @@ export function summarizeProgress<C extends ConceptRef>(state: ProgressSnapshot,
   const readCount = statuses.filter((s) => s.read).length;
   const solvedCount = statuses.filter((s) => s.solved).length;
   const quizCount = statuses.filter((s) => s.quizPerfect).length;
+  const attemptedCount = statuses.filter((s) => s.quizAttempted).length;
+  const masteredCount = statuses.filter((s) => s.mastered).length;
+  const inProgressCount = statuses.filter((s) => s.started && !s.done).length;
   const labTotal = statuses.filter((s) => s.hasSim).length;
   const fraction = total ? done / total : 0;
-  const started = readCount + solvedCount + statuses.filter((s) => state.quiz[s.concept.slug]).length > 0;
-  return { statuses, total, done, readCount, solvedCount, quizCount, labTotal, fraction, started };
+  const started = statuses.some((s) => s.started);
+  return { statuses, total, done, readCount, solvedCount, quizCount, attemptedCount, masteredCount, inProgressCount, labTotal, fraction, started };
 }
 
 /** Labs solved out of every lab in the playground, counted apart from concepts. */

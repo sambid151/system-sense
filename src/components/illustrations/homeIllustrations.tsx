@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 /**
  * Small isometric scenes for the home page. Drawn with SVG and the theme colours,
  * so they weigh a few kilobytes, follow dark mode, and need no image files.
+ * The names on them are HTML laid over the drawing, so they stay 13 px however small the drawing gets.
  */
 
 type Pt = [number, number];
@@ -83,15 +84,29 @@ function Trolley({ p, x, y }: { p: Project; x: number; y: number }) {
   );
 }
 
-function Label({ x, y, children, tone = 'primary' }: { x: number; y: number; children: string; tone?: 'primary' | 'accent' }) {
-  const w = children.length * 5.4 + 12;
+interface Name {
+  /** Position in the drawing's own units. */
+  at: Pt;
+  text: string;
+  tone?: 'primary' | 'accent';
+}
+
+/** A drawing with its names on top. Each name shifts left by its own position, so it never leaves the picture. */
+function Labelled({ width, height, names, children }: { width: number; height: number; names: Name[]; children: ReactNode }) {
   return (
-    <g>
-      <rect x={x - w / 2} y={y - 8} width={w} height={14} rx={7} fill="var(--surface)" stroke={tone === 'primary' ? 'var(--primary)' : 'var(--accent-strong)'} strokeWidth="0.8" />
-      <text x={x} y={y + 2.4} textAnchor="middle" fontSize="8.5" fontWeight="600" fill={tone === 'primary' ? 'var(--primary)' : 'var(--accent-strong)'}>
-        {children}
-      </text>
-    </g>
+    <span className="relative block">
+      {children}
+      {names.map(({ at: [x, y], text, tone = 'primary' }) => (
+        <span
+          key={text}
+          aria-hidden
+          className={`absolute rounded-full border bg-surface/90 px-1.5 text-meta leading-tight font-semibold whitespace-nowrap ${tone === 'primary' ? 'border-primary/50 text-primary' : 'border-accent-strong/50 text-accent-strong'}`}
+          style={{ left: `${(x / width) * 100}%`, top: `${(y / height) * 100}%`, transform: `translate(-${(x / width) * 100}%, -50%)` }}
+        >
+          {text}
+        </span>
+      ))}
+    </span>
   );
 }
 
@@ -127,8 +142,13 @@ export function CheckoutLanesScene({ className = '' }: { className?: string }) {
   const p = projector(124, 12, 7.2);
   const manager: Pt = [4, 9];
   const [mx, my] = p(manager[0], manager[1], 2.4);
+  const names: Name[] = [
+    { at: [p(4, 9)[0] - 10, p(4, 9)[1] - 40], text: 'Floor manager' },
+    { at: [p(22, 0, 5)[0], p(22, 0, 5)[1] - 6], text: 'Checkout counters', tone: 'accent' },
+  ];
 
   return (
+    <Labelled width={340} height={196} names={names}>
     <svg
       viewBox="0 0 340 196"
       className={`block h-auto w-full ${className}`}
@@ -179,9 +199,8 @@ export function CheckoutLanesScene({ className = '' }: { className?: string }) {
       <Person p={p} x={0.8} y={14.6} body="#a855f7" scale={0.85} />
       <Trolley p={p} x={1.4} y={14.8} />
 
-      <Label x={p(4, 9)[0] - 10} y={p(4, 9)[1] - 40}>Floor manager</Label>
-      <Label x={p(22, 0, 5)[0]} y={p(22, 0, 5)[1] - 6} tone="accent">Checkout counters</Label>
     </svg>
+    </Labelled>
   );
 }
 
@@ -216,7 +235,13 @@ export function ScalingScene() {
     [20, 9],
     [20, 16],
   ];
+  const names: Name[] = [
+    { at: [p(1, 13)[0], p(1, 13)[1] + 17], text: 'Requests' },
+    { at: [lb[0], lb[1] - 21], text: 'Load balancer', tone: 'accent' },
+    { at: [p(23, 2)[0] + 22, p(23, 2)[1] - 28], text: 'Servers' },
+  ];
   return (
+    <Labelled width={300} height={160} names={names}>
     <svg viewBox="0 0 300 160" className="block h-auto w-full" role="img" aria-label="Incoming requests reach a load balancer, which spreads them across three backend servers.">
       <Arrowheads id="scl" />
       <Floor p={p} w={26} d={20} id="scl" />
@@ -236,10 +261,8 @@ export function ScalingScene() {
       {servers.map(([x, y]) => (
         <Server key={y} p={p} x={x} y={y} />
       ))}
-      <text x={p(1, 13)[0]} y={p(1, 13)[1] + 18} textAnchor="middle" fontSize="9" fontWeight="600" fill="var(--primary)">Requests</text>
-      <text x={lb[0]} y={lb[1] - 16} textAnchor="middle" fontSize="9" fontWeight="600" fill="var(--accent-strong)">Load balancer</text>
-      <text x={p(23, 2)[0] + 22} y={p(23, 2)[1] - 26} textAnchor="middle" fontSize="9" fontWeight="600" fill="var(--primary)">Servers</text>
     </svg>
+    </Labelled>
   );
 }
 
@@ -261,7 +284,12 @@ export function ReplicationScene() {
   const p = projector(152, 16, 6);
   const primary = p(6, 10);
   const replicas = [p(19, 2), p(20, 9.5), p(19, 17)];
+  const names: Name[] = [
+    { at: [primary[0], primary[1] + 18], text: 'Primary' },
+    { at: [replicas[2][0] + 46, replicas[2][1] + 2], text: 'Replicas', tone: 'accent' },
+  ];
   return (
+    <Labelled width={300} height={160} names={names}>
     <svg viewBox="0 0 300 160" className="block h-auto w-full" role="img" aria-label="A primary database sends its changes to three replica databases.">
       <Arrowheads id="rep" />
       <Floor p={p} w={26} d={20} id="rep" />
@@ -272,9 +300,8 @@ export function ReplicationScene() {
       {replicas.map(([x, y], i) => (
         <Cylinder key={i} cx={x} cy={y} rx={13} h={24} tone="accent" />
       ))}
-      <text x={primary[0]} y={primary[1] + 18} textAnchor="middle" fontSize="9" fontWeight="600" fill="var(--primary)">Primary</text>
-      <text x={replicas[2][0] + 24} y={replicas[2][1] + 4} fontSize="9" fontWeight="600" fill="var(--accent-strong)">Replicas</text>
     </svg>
+    </Labelled>
   );
 }
 
@@ -291,7 +318,12 @@ export function QueueScene() {
   ];
   const qIn = p(8, 10, 1.2);
   const qOut = p(17.5, 10, 1.2);
+  const names: Name[] = [
+    { at: [p(2, 4)[0] - 4, p(2, 4)[1] - 22], text: 'Producers' },
+    { at: [p(24, 13)[0] + 4, p(24, 13)[1] + 16], text: 'Consumers', tone: 'accent' },
+  ];
   return (
+    <Labelled width={300} height={160} names={names}>
     <svg viewBox="0 0 300 160" className="block h-auto w-full" role="img" aria-label="Two producers put messages on a queue, and two consumers take messages from it.">
       <Arrowheads id="que" />
       <Floor p={p} w={26} d={20} id="que" />
@@ -314,8 +346,7 @@ export function QueueScene() {
       {consumers.map(([x, y]) => (
         <IsoBox key={y} p={p} x={x} y={y} w={3} d={3} h={2.4} top="var(--accent-soft)" left="var(--accent)" right="var(--accent-strong)" />
       ))}
-      <text x={p(2, 4)[0] - 4} y={p(2, 4)[1] - 22} textAnchor="middle" fontSize="9" fontWeight="600" fill="var(--primary)">Producers</text>
-      <text x={p(24, 13)[0] + 4} y={p(24, 13)[1] + 16} textAnchor="middle" fontSize="9" fontWeight="600" fill="var(--accent-strong)">Consumers</text>
     </svg>
+    </Labelled>
   );
 }

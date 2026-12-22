@@ -8,9 +8,11 @@
     <title>SystemSense · System design with analogies and simulations</title>
     <script>
       (function () {
-        try {
-          if (localStorage.getItem('systemsense:theme') === 'dark') document.documentElement.classList.add('dark');
-        } catch (e) {}
+        // Keep in step with resolveDark in src/store/theme.ts: a saved choice wins, otherwise follow the system.
+        var saved = null;
+        try { saved = localStorage.getItem('systemsense:theme'); } catch (e) {}
+        var dark = saved === 'dark' || (saved !== 'light' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+        if (dark) document.documentElement.classList.add('dark');
       })();
     </script>
   </head>

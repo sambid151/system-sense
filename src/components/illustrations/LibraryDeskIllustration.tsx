@@ -42,7 +42,7 @@ export function LibraryDeskIllustration() {
           <Badge x={702} y={348} n={4} />
 
           <rect x="240" y="80" width="56" height="70" rx="4" fill="var(--surface-2)" stroke="var(--warn)" strokeWidth="2.5" strokeDasharray="5 4" />
-          <text x="268" y="122" textAnchor="middle" fontSize="13" fill="var(--warn)" fontWeight="700">2019</text>
+          <text x="268" y="122" textAnchor="middle" fontSize="13" fill="var(--warn-text)" fontWeight="700">2019</text>
           <Caption x={268} y={172} color="var(--warn)">{t('Old edition', 'Stale data')}</Caption>
           <Badge x={300} y={82} n={5} />
 

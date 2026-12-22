@@ -90,8 +90,8 @@ export function ReplicationLagSim({ onSolve }: SimProps) {
               >
                 <p className="truncate text-xs font-bold text-ink">Follower {i + 1}</p>
                 <p className="font-mono text-base font-semibold text-ink">v{f.version}</p>
-                <p className="text-[11px] text-muted">{!f.up ? 'offline' : behind ? `${s.version - f.version} behind` : 'current'}</p>
-                <p className="mt-1 h-3 overflow-hidden text-[10px] tracking-widest text-primary">{'●'.repeat(Math.min(f.pending.length, 8))}</p>
+                <p className="text-xs text-muted">{!f.up ? 'offline' : behind ? `${s.version - f.version} behind` : 'current'}</p>
+                <p className="mt-1 h-3 overflow-hidden text-xs tracking-widest text-primary">{'●'.repeat(Math.min(f.pending.length, 8))}</p>
               </button>
             );
           })}

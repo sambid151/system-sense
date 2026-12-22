@@ -1,6 +1,8 @@
 import { Card } from '../components/ui';
+import { usePageTitle } from '../lib/pageTitle';
 
 export function About() {
+  usePageTitle('About');
   return (
     <div className="mx-auto max-w-3xl px-4 py-12 sm:px-6">
       <p className="text-xs font-semibold tracking-widest text-primary uppercase">About</p>

@@ -1,307 +1,354 @@
-import type { ComponentType, ReactNode } from 'react';
+import type { ComponentType } from 'react';
 import { Link } from 'react-router-dom';
-import { useShallow } from 'zustand/react/shallow';
-import { ArrowRight, BookOpen, Clock, FlaskConical, Lightbulb, ListChecks, Wrench } from 'lucide-react';
-import { MODULES, MODULE_BY_SLUG } from '../data/modules';
-import { CONCEPTS, CONCEPT_BY_SLUG, conceptsForModule } from '../data/catalog';
-import { SIMS } from '../sims/registry';
-import { ModuleIcon } from '../components/ModuleIcon';
-import { ButtonLink, Card, LevelBadge, ProgressRing, SectionHeading } from '../components/ui';
+import { ArrowRight, Clock, FlaskConical, Wrench } from 'lucide-react';
 import { CheckoutLanesScene, QueueScene, ReplicationScene, ScalingScene } from '../components/illustrations/homeIllustrations';
-import { useProgress } from '../store/progress';
-import { useOverallProgress } from '../store/useOverallProgress';
-import { labProgress, nextLesson } from '../store/summary';
+import { LessonMeter, meterSummary } from '../components/learning/LessonMeter';
+import { ModuleIcon } from '../components/ModuleIcon';
+import { ACTIVITY_LABEL, describeContinue, RecommendationList } from '../components/progress/NextSteps';
+import { Card, LevelBadge } from '../components/ui';
+import { CONCEPTS, CONCEPT_BY_SLUG, conceptsForModule, type ConceptMeta } from '../data/catalog';
+import { MODULES, MODULE_BY_SLUG } from '../data/modules';
+import { lessonPath } from '../lib/lessonPath';
+import { usePageTitle } from '../lib/pageTitle';
+import { SIMS } from '../sims/registry';
+import { moduleStatus, STATUS_LABEL, statusOf } from '../store/curriculum';
+import { continueLearning, formatWhen, quizStats, recentActivity, recommendations, type ContinueTarget, type LearningState } from '../store/learning';
+import { labProgress, summarizeProgress } from '../store/summary';
+import { resolveLab, useLearning } from '../store/useLearning';
 
+/** A lesson is always done in this order, so the steps are numbered. */
 const STEPS = [
-  { icon: Lightbulb, title: 'Real-life analogy', text: 'Start with a scene you already know: checkout lanes, a cloakroom, a group chat.' },
-  { icon: BookOpen, title: 'The concept', text: 'Map the analogy to the real mechanism, its trade-offs, and where the analogy breaks.' },
-  { icon: FlaskConical, title: 'Simulation challenge', text: 'Change the settings of a live model until you meet a concrete goal.' },
-  { icon: ListChecks, title: 'Scenario quiz', text: 'Three “what would you do?” questions, each with a worked explanation.' },
+  { title: 'Real-life picture', text: 'Start with a scene you already know: checkout lanes, a cloakroom, a group chat.' },
+  { title: 'The concept', text: 'See how the scene maps to the real mechanism, its trade-offs, and where the comparison breaks.' },
+  { title: 'Lab challenge', text: 'Where there is a lab, change a live model until you meet a concrete goal.' },
+  { title: 'Scenario quiz', text: 'Answer “what would you do?” questions, each with a worked explanation.' },
 ];
 
 const FEATURED_SLUG = 'load-balancing';
 const SIM_IDS = SIMS.map((s) => s.id);
 
-/** The three starting paths on the home page; every concept links to a real lesson. */
-const PATHS: { module: string; Scene: ComponentType; text: string; concepts: [slug: string, label: string][] }[] = [
-  {
-    module: 'scaling',
-    Scene: ScalingScene,
-    text: 'Grow from one server to many: spread requests, add machines, and keep them interchangeable.',
-    concepts: [
-      ['vertical-vs-horizontal', 'Horizontal and vertical scaling'],
-      ['load-balancing', 'Load balancing'],
-      ['reverse-proxy', 'Reverse proxy'],
-      ['autoscaling', 'Autoscaling'],
-    ],
-  },
-  {
-    module: 'databases',
-    Scene: ReplicationScene,
-    text: 'Keep copies of data in step, split data that outgrows one machine, and choose how fresh reads must be.',
-    concepts: [
-      ['replication-lag', 'Replication'],
-      ['partitioning', 'Sharding'],
-      ['consistency-models', 'Consistency'],
-      ['quorums', 'Quorums'],
-    ],
-  },
-  {
-    module: 'queues',
-    Scene: QueueScene,
-    text: 'Let producers and consumers work at their own pace, and decide what happens when one falls behind.',
-    concepts: [
-      ['queues-as-buffers', 'Message queues'],
-      ['partitioned-logs', 'Kafka-style logs'],
-      ['pub-sub', 'Pub/Sub'],
-      ['load-shedding', 'Backpressure'],
-    ],
-  },
-];
+/** The modules with their own drawing, shown first on the welcome page. */
+const PICTURED: Record<string, { Scene: ComponentType; text: string }> = {
+  scaling: { Scene: ScalingScene, text: 'Grow from one server to many: spread requests, add machines, and keep them interchangeable.' },
+  databases: { Scene: ReplicationScene, text: 'Keep copies of data in step, split data that outgrows one machine, and choose how fresh reads must be.' },
+  queues: { Scene: QueueScene, text: 'Let producers and consumers work at their own pace, and decide what happens when one falls behind.' },
+};
 
-const lessonPath = (c: { moduleSlug: string; slug: string }) => `/learn/${c.moduleSlug}/${c.slug}`;
+const primaryButton = 'inline-flex min-h-12 items-center justify-center gap-2 rounded-control bg-primary-fill px-5 text-sm font-semibold text-on-primary transition hover:bg-primary-fill-hover';
 
 export function Home() {
-  const overall = useOverallProgress();
-  const state = useProgress(useShallow((s) => ({ read: s.read, solved: s.solved, quiz: s.quiz })));
-  const labs = labProgress(state.solved, SIM_IDS);
-  const resume = nextLesson(state, CONCEPTS);
+  usePageTitle();
+  const state = useLearning();
+  const target = continueLearning(state, CONCEPTS);
+  return target.kind === 'start' ? <Welcome state={state} /> : <Dashboard state={state} target={target} />;
+}
 
+/* ---------- First visit ---------- */
+
+function Welcome({ state }: { state: LearningState }) {
+  const first = CONCEPTS[0];
+  const unpictured = MODULES.filter((m) => !PICTURED[m.slug]);
   return (
     <>
       <section className="hero-grid relative overflow-hidden border-b border-line">
-        <div className="relative mx-auto grid max-w-7xl items-center gap-10 px-4 pt-10 pb-14 sm:px-6 md:pt-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,26.5rem)] lg:gap-10 lg:pt-14 lg:pb-16 xl:grid-cols-[minmax(0,1fr)_minmax(0,32rem)]">
-          <div className="animate-fade-up">
-            <p className="mb-5 inline-flex items-center gap-2 rounded-full border border-accent/30 bg-accent-soft px-3 py-1 text-xs font-semibold text-accent-strong">
-              <Lightbulb className="size-3.5" aria-hidden /> Every concept starts with everyday life
-            </p>
+        <div className="relative mx-auto grid max-w-7xl items-center gap-10 px-4 py-10 sm:px-6 md:py-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,26.5rem)] lg:py-16 xl:grid-cols-[minmax(0,1fr)_minmax(0,32rem)]">
+          <div>
             <h1 className="text-[2.25rem] leading-[1.06] font-extrabold tracking-tight text-ink min-[400px]:text-[2.6rem] sm:text-5xl lg:text-[3.4rem] xl:text-[3.75rem]">
               <span className="block">Understand</span>
               <span className="block">system design</span>
               <span className="text-gradient block">by living it</span>
             </h1>
-            <p className="mt-5 max-w-[34rem] text-base leading-relaxed text-muted sm:text-lg">
-              {CONCEPTS.length} concepts, each explained with a real-life analogy and checked with a quiz. {SIMS.length} hands-on labs and a system builder run in your browser.
+            <p className="mt-5 max-w-[34rem] text-lead text-muted">
+              Every one of the {CONCEPTS.length} concepts starts with a picture from everyday life, then shows the real mechanism and checks it with a quiz. {SIMS.length} hands-on labs and a system builder run in your browser.
             </p>
             <div className="mt-8 flex flex-col gap-2.5 sm:flex-row sm:flex-wrap">
-              <HeroLink to={lessonPath(resume)} primary>
-                {overall.started ? 'Continue learning' : 'Start learning'} <ArrowRight className="size-4" aria-hidden />
-              </HeroLink>
-              <HeroLink to="/curriculum">Browse the curriculum</HeroLink>
-              <HeroLink to="/playground">Open a lab</HeroLink>
+              <Link to={lessonPath(first)} className={primaryButton}>
+                Start learning <ArrowRight className="size-4" aria-hidden />
+              </Link>
+              <Link to="/curriculum" className="inline-flex min-h-12 items-center justify-center rounded-control border border-line bg-surface px-5 text-sm font-semibold text-ink transition hover:border-primary hover:text-primary">
+                Browse the curriculum
+              </Link>
             </div>
-            <p className="mt-4 text-sm text-muted">
-              {overall.started ? 'Picks up at' : 'Begins with'} <Link to={lessonPath(resume)} className="font-medium text-primary hover:underline">{resume.title}</Link>
-            </p>
-            <dl className="mt-8 grid max-w-md grid-cols-3 gap-3 border-t border-line pt-6">
-              {[
-                [CONCEPTS.length, 'Concepts'],
-                [SIMS.length, 'Hands-on labs'],
-                [MODULES.length, 'Modules'],
-              ].map(([n, label]) => (
-                <div key={label}>
-                  <dt className="text-xs text-muted">{label}</dt>
-                  <dd className="font-mono text-2xl font-bold text-ink">{n}</dd>
-                </div>
-              ))}
-            </dl>
+            <p className="mt-3 text-sm text-muted">Begins with {first.title}, about {first.minutes} minutes. Free, and no account needed.</p>
           </div>
-
-          <FeaturedLesson resumeSlug={resume.slug} done={overall.done} total={overall.total} fraction={overall.fraction} labs={labs} />
+          <FeaturedLesson />
         </div>
       </section>
 
-      <section className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:py-16">
-        <SectionHeading eyebrow="Explore next" title="Three places to start">
-          Each path opens a module of lessons. Every lesson starts with an everyday picture, then the real mechanism, then a lab or a quiz.
-        </SectionHeading>
-        <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
-          {PATHS.map((path) => (
-            <PathCard key={path.module} {...path} />
-          ))}
-        </div>
-      </section>
+      <div className="mx-auto max-w-7xl space-y-14 px-4 py-14 sm:px-6">
+        {Object.keys(state.bookmarks).length > 0 && <Bookmarks bookmarks={state.bookmarks} />}
 
-      <section className="border-t border-line bg-surface-2/60">
-        <div className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:py-16">
-          <SectionHeading eyebrow="How it works" title="Four steps for every concept">
-            Read, connect, play, then prove it. A concept counts as done when you have read it, solved its lab and got every quiz question right.
-          </SectionHeading>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <section aria-labelledby="how-heading">
+          <h2 id="how-heading" className="text-title text-ink">How a lesson works</h2>
+          <ol className="mt-5 grid gap-x-6 gap-y-5 sm:grid-cols-2 lg:grid-cols-4">
             {STEPS.map((s, i) => (
-              <Card key={s.title} className="p-5">
-                <div className="flex items-center gap-3">
-                  <span className={`flex size-10 items-center justify-center rounded-xl ${i % 2 ? 'bg-primary-soft text-primary' : 'bg-accent-soft text-accent-strong'}`}>
-                    <s.icon className="size-5" aria-hidden />
-                  </span>
-                  <span className="font-mono text-xs text-muted">Step {i + 1}</span>
-                </div>
-                <h3 className="mt-4 font-semibold text-ink">{s.title}</h3>
+              <li key={s.title} className="border-t-2 border-primary/30 pt-3">
+                <h3 className="font-semibold text-ink">
+                  <span className="mr-2 text-primary">{i + 1}.</span>
+                  {s.title}
+                </h3>
                 <p className="mt-1 text-sm text-muted">{s.text}</p>
-              </Card>
+              </li>
             ))}
-          </div>
-        </div>
-      </section>
+          </ol>
+        </section>
 
-      <section className="border-y border-line">
-        <div className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:py-16">
-          <SectionHeading eyebrow="Curriculum" title="Ten modules, from one server to global systems" />
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {MODULES.map((m) => (
-              <ModuleTile key={m.slug} slug={m.slug} />
+        <section aria-labelledby="curriculum-heading">
+          <h2 id="curriculum-heading" className="text-title text-ink">{MODULES.length} modules, from one server to global systems</h2>
+          {/* Below lg each card puts its drawing beside the text, so the drawing stays big enough for its names. */}
+          <ul className="mt-5 grid gap-5 lg:grid-cols-3">
+            {Object.entries(PICTURED).map(([slug, { Scene, text }]) => (
+              <li key={slug}>
+                <Link to={`/learn/${slug}`} className="group flex h-full flex-col overflow-hidden rounded-panel border border-line bg-surface shadow-card transition hover:border-primary/50 sm:max-lg:flex-row">
+                  <span className="block border-b border-line bg-surface-2/70 px-4 pt-2 sm:max-lg:flex sm:max-lg:w-88 sm:max-lg:shrink-0 sm:max-lg:items-center sm:max-lg:border-r sm:max-lg:border-b-0 sm:max-lg:py-3 sm:max-lg:[&>span]:w-full">
+                    <Scene />
+                  </span>
+                  <span className="flex flex-1 flex-col p-4">
+                    <span className="text-heading text-ink group-hover:text-primary">{MODULE_BY_SLUG[slug].title}</span>
+                    <span className="mt-1 text-sm text-muted">{text}</span>
+                    <span className="mt-auto pt-3 text-meta text-muted">{moduleSize(slug)}</span>
+                  </span>
+                </Link>
+              </li>
             ))}
-          </div>
-        </div>
-      </section>
+          </ul>
+          <ul className="mt-5 grid gap-x-6 sm:grid-cols-2 lg:grid-cols-3">
+            {unpictured.map((m) => (
+              <li key={m.slug} className="border-t border-line">
+                <Link to={`/learn/${m.slug}`} className="group flex min-h-16 items-center gap-3 py-2">
+                  <span className="flex size-10 shrink-0 items-center justify-center rounded-control bg-primary-soft text-primary">
+                    <ModuleIcon name={m.icon} />
+                  </span>
+                  <span>
+                    <span className="block font-semibold text-ink group-hover:text-primary">{m.title}</span>
+                    <span className="block text-meta text-muted">{moduleSize(m.slug)}</span>
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
 
-      <section className="mx-auto grid max-w-7xl gap-4 px-4 py-14 sm:px-6 lg:grid-cols-2 lg:py-16">
-        <Card className="p-6">
-          <FlaskConical className="size-6 text-primary" aria-hidden />
-          <h3 className="mt-3 text-xl font-bold text-ink">Playground</h3>
-          <p className="mt-1 text-muted">All {SIMS.length} simulations in one place, each with its own challenge. Good for a quick revision session.</p>
-          <div className="mt-4"><ButtonLink to="/playground" variant="secondary">Open the playground</ButtonLink></div>
-        </Card>
-        <Card className="p-6">
-          <Wrench className="size-6 text-accent-strong" aria-hidden />
-          <h3 className="mt-3 text-xl font-bold text-ink">Build a system</h3>
-          <p className="mt-1 text-muted">Combine a CDN, load balancers, caches, replicas and queues to survive a launch, a flash sale or breaking news, on a budget.</p>
-          <div className="mt-4"><ButtonLink to="/build" variant="secondary">Start building</ButtonLink></div>
-        </Card>
-      </section>
+        <Practice />
+      </div>
     </>
   );
 }
 
-/** Hero button: full width and 48px tall on phones, so it is easy to tap. */
-function HeroLink({ to, primary, children }: { to: string; primary?: boolean; children: ReactNode }) {
-  const tone = primary
-    ? 'bg-primary text-white shadow-[0_8px_20px_-8px_rgb(124_58_237/0.6)] hover:bg-primary-strong'
-    : 'border border-line bg-surface text-ink hover:border-primary hover:text-primary';
-  return (
-    <Link to={to} className={`inline-flex min-h-12 items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold transition sm:min-h-11 xl:px-5 ${tone}`}>
-      {children}
-    </Link>
-  );
+function moduleSize(slug: string) {
+  const list = conceptsForModule(slug);
+  const labs = list.filter((c) => c.simId).length;
+  return `${list.length} lessons, ${labs === 0 ? 'no labs' : labs === 1 ? '1 lab' : `${labs} labs`}`;
 }
 
-interface FeaturedProps {
-  resumeSlug: string;
-  done: number;
-  total: number;
-  fraction: number;
-  labs: { done: number; total: number };
-}
-
-/** Load balancing is always the featured lesson: its supermarket analogy introduces the whole site. */
-function FeaturedLesson({ resumeSlug, done, total, fraction, labs }: FeaturedProps) {
+/** Load balancing is the featured lesson: its supermarket picture introduces the whole site. */
+function FeaturedLesson() {
   const c = CONCEPT_BY_SLUG[FEATURED_SLUG];
-  const finished = useOverallProgress([FEATURED_SLUG]).done > 0;
-  const label = finished ? 'Featured lesson' : resumeSlug === FEATURED_SLUG ? 'Up next' : 'Start here';
-
   return (
-    <Card className="animate-fade-up overflow-hidden [animation-delay:120ms]">
-      <div className="px-5 pt-5 pb-4 sm:px-6">
-        <div className="flex items-center justify-between gap-3">
-          <p className="text-xs font-semibold tracking-widest text-primary uppercase">{label}</p>
-          <div className="flex items-center gap-2 text-xs text-muted">
-            <LevelBadge level={c.level} />
-            <span className="inline-flex items-center gap-1"><Clock className="size-3.5" aria-hidden /> {c.minutes} min</span>
-          </div>
-        </div>
-        <h2 className="mt-1 text-2xl font-bold tracking-tight text-ink">{c.title}</h2>
-        <p className="mt-1 flex items-center gap-1.5 text-sm font-semibold text-accent-strong">
-          <Lightbulb className="size-4" aria-hidden /> {c.analogy.title}
+    <Card className="overflow-hidden">
+      <div className="px-5 pt-4 pb-3 sm:px-6">
+        <h2 className="text-heading text-ink">
+          <Link to={lessonPath(c)} className="inline-flex min-h-8 items-center hover:text-primary">{c.title}</Link>
+        </h2>
+        <p className="text-sm font-semibold text-accent-strong">{c.analogy.title}</p>
+        <p className="mt-1 flex items-center gap-3 text-meta text-muted">
+          <LevelBadge level={c.level} />
+          <span className="inline-flex items-center gap-1"><Clock className="size-3.5" aria-hidden /> {c.minutes} min</span>
         </p>
       </div>
-
       <div className="border-y border-line bg-surface-2/70 px-2 sm:px-4">
         <CheckoutLanesScene />
       </div>
-
       <div className="px-5 py-4 sm:px-6">
         <p className="line-clamp-2 text-sm leading-relaxed text-ink/85">{c.analogy.story}</p>
-        <p className="mt-3 text-[11px] font-semibold tracking-wider text-muted uppercase">In the system</p>
-        <ul className="mt-1.5 grid gap-1 text-[13px]">
+        <ul aria-label="The picture and what it stands for" className="mt-3 grid gap-1 text-meta">
           {c.analogy.mapping.slice(0, 3).map(([a, b]) => (
             <li key={a} className="grid grid-cols-[minmax(0,1.4fr)_auto_minmax(0,1fr)] items-center gap-2">
               <span className="truncate text-muted" title={a}>{a}</span>
-              <ArrowRight className="size-3.5 text-muted" aria-hidden />
+              <ArrowRight className="size-3.5 text-muted" aria-label="stands for" />
               <span className="truncate font-medium text-primary">{b}</span>
             </li>
           ))}
         </ul>
       </div>
-
-      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line bg-surface-2/40 px-5 py-3 sm:px-6">
-        <div className="flex items-center gap-3">
-          <ProgressRing value={fraction} label={`${done} of ${total} concepts done`} />
-          <div className="text-sm">
-            <p className="font-semibold text-ink">{done} of {total} concepts done</p>
-            <p className="text-muted">{labs.done} of {labs.total} labs solved</p>
-          </div>
-        </div>
-        <Link to={lessonPath(c)} className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-primary-soft px-4 text-sm font-semibold text-primary transition hover:bg-primary hover:text-white">
-          Open lesson <ArrowRight className="size-4" aria-hidden />
-        </Link>
-      </div>
     </Card>
   );
 }
 
-function PathCard({ module, Scene, text, concepts }: (typeof PATHS)[number]) {
-  const m = MODULE_BY_SLUG[module];
+/* ---------- Returning learner ---------- */
+
+function Dashboard({ state, target }: { state: LearningState; target: ContinueTarget<ConceptMeta> }) {
+  const overall = summarizeProgress(state, CONCEPTS);
+  const labs = labProgress(state.solved, SIM_IDS);
+  const quizzes = quizStats(state, CONCEPTS);
+  const go = describeContinue(target);
+  const steps = recommendations(state, CONCEPTS, { limit: 4, exclude: [target.concept.slug] });
+  const activity = recentActivity(state, CONCEPTS, resolveLab, 5);
+
+  const metrics = [
+    { label: 'Lessons completed', value: overall.done, total: overall.total, note: 'Read, lab solved and quiz taken' },
+    { label: 'Lessons mastered', value: overall.masteredCount, total: overall.total, note: 'Completed with full marks' },
+    { label: 'Labs solved', value: labs.done, total: labs.total, note: `${overall.readCount} lessons read so far` },
+    { label: 'Quizzes taken', value: quizzes.attempted, total: quizzes.total, note: quizzes.attempted ? `${quizzes.averagePercent}% average best score` : 'None taken yet' },
+  ];
+
   return (
-    <article className="group flex h-full flex-col overflow-hidden rounded-2xl border border-line bg-surface shadow-card transition hover:-translate-y-0.5 hover:border-primary/40">
-      <div className="border-b border-line bg-surface-2/70 px-4 pt-2">
-        <Scene />
+    <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6">
+      <h1 className="text-title text-ink sm:text-display">Welcome back</h1>
+
+      <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+        <section aria-labelledby="continue-heading" className="self-start rounded-panel border border-primary/40 bg-surface p-5 shadow-card sm:p-6">
+          <h2 id="continue-heading" className="text-heading text-ink sm:text-title">{go.heading}</h2>
+          <p className="mt-1 text-sm text-muted">{go.detail}</p>
+          <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2">
+            <Link to={go.to} className={primaryButton}>
+              {go.action} <ArrowRight className="size-4" aria-hidden />
+            </Link>
+            {target.kind !== 'complete' && <span className="text-meta text-muted">{target.concept.minutes} min lesson</span>}
+          </div>
+          {target.kind !== 'complete' && (
+            <div className="mt-5 border-t border-line pt-4">
+              <p className="text-sm font-semibold text-accent-strong">Picture it: {target.concept.analogy.title}</p>
+              <p className="mt-1 max-w-2xl text-sm text-ink/85">{target.concept.analogy.story}</p>
+            </div>
+          )}
+        </section>
+
+        <section aria-labelledby="next-heading" className="rounded-panel border border-line bg-surface p-4 shadow-card">
+          <h2 id="next-heading" className="mb-3 text-heading text-ink">Next and to revise</h2>
+          {steps.length > 0 ? (
+            <RecommendationList items={steps} />
+          ) : (
+            <p className="text-sm text-muted">
+              {overall.masteredCount === overall.total ? 'You have mastered every lesson.' : 'Nothing else to suggest yet. Finish the lesson you are on and your next steps will appear here.'}
+            </p>
+          )}
+        </section>
       </div>
-      <div className="flex flex-1 flex-col p-5">
-        <p className="font-mono text-xs text-muted">Module {String(m.number).padStart(2, '0')}</p>
-        <h3 className="text-lg font-semibold text-ink">{m.title}</h3>
-        <p className="mt-1 text-sm text-muted">{text}</p>
-        <ul className="mt-4 flex flex-wrap gap-2" aria-label={`Lessons in ${m.title}`}>
-          {concepts.map(([slug, label]) => {
-            const c = CONCEPT_BY_SLUG[slug];
-            return (
-              <li key={slug}>
-                <Link to={lessonPath(c)} className="inline-block rounded-full border border-line bg-surface px-3 py-1 text-xs font-medium text-ink transition hover:border-accent hover:text-accent-strong">
-                  {label}
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
-        <Link to={`/learn/${module}`} className="mt-auto inline-flex items-center gap-1.5 pt-5 text-sm font-semibold text-primary hover:underline">
-          Explore the module <ArrowRight className="size-4 transition group-hover:translate-x-0.5" aria-hidden />
-        </Link>
+
+      <section aria-labelledby="progress-heading" className="mt-6 rounded-panel border border-line bg-surface p-4 shadow-card sm:p-5">
+        <div className="flex flex-wrap items-center justify-between gap-x-4">
+          <h2 id="progress-heading" className="text-heading text-ink">Your progress</h2>
+          <Link to="/progress" className="inline-flex min-h-8 items-center text-sm font-semibold text-primary hover:underline">All progress and backup</Link>
+        </div>
+        <dl className="mt-3 grid grid-cols-2 gap-x-6 gap-y-4 lg:grid-cols-4">
+          {metrics.map((x) => (
+            <div key={x.label}>
+              <dt className="text-sm text-muted">{x.label}</dt>
+              <dd>
+                <span className="text-title text-ink">{x.value}</span>
+                <span className="text-sm text-muted"> of {x.total}</span>
+                <span aria-hidden className="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-surface-2">
+                  <span className="block h-full bg-accent-fill" style={{ width: `${x.total ? (x.value / x.total) * 100 : 0}%` }} />
+                </span>
+                <span className="mt-1 block text-meta text-muted">{x.note}</span>
+              </dd>
+            </div>
+          ))}
+        </dl>
+      </section>
+
+      <div className="mt-10 grid gap-10 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] lg:gap-6">
+        <section aria-labelledby="modules-heading">
+          <div className="flex flex-wrap items-center justify-between gap-x-4">
+            <h2 id="modules-heading" className="text-heading text-ink">Your modules</h2>
+            <Link to="/curriculum" className="inline-flex min-h-8 items-center text-sm font-semibold text-primary hover:underline">Full curriculum</Link>
+          </div>
+          <ul className="mt-3 grid gap-x-6 sm:grid-cols-2">
+            {MODULES.map((m) => (
+              <ModuleProgressItem key={m.slug} slug={m.slug} state={state} current={target.kind !== 'complete' && target.concept.moduleSlug === m.slug} />
+            ))}
+          </ul>
+          <p className="mt-3 text-meta text-muted">One segment per lesson: green is completed, half purple is in progress.</p>
+        </section>
+
+        <div className="space-y-10">
+          <section aria-labelledby="activity-heading">
+            <h2 id="activity-heading" className="text-heading text-ink">Recent activity</h2>
+            {activity.length === 0 ? (
+              <p className="mt-2 text-sm text-muted">Nothing recorded yet. Mark a lesson as read, solve a lab or take a quiz and it will show here.</p>
+            ) : (
+              <ul className="mt-2 divide-y divide-line">
+                {activity.map((a) => (
+                  <li key={a.id} className="flex items-baseline justify-between gap-3 py-2 text-sm">
+                    <span className="min-w-0">
+                      <span className="block text-meta text-muted">{ACTIVITY_LABEL[a.kind]}</span>
+                      <Link to={a.to} className="inline-flex min-h-8 items-center font-medium text-ink hover:text-primary">{a.title}</Link>
+                    </span>
+                    <time dateTime={new Date(a.at).toISOString()} title={new Date(a.at).toLocaleString()} className="shrink-0 text-meta text-muted">{formatWhen(a.at)}</time>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+          <Bookmarks bookmarks={state.bookmarks} />
+        </div>
       </div>
-    </article>
+
+      <div className="mt-12">
+        <Practice />
+      </div>
+    </div>
   );
 }
 
-function ModuleTile({ slug }: { slug: string }) {
-  const m = MODULES.find((x) => x.slug === slug)!;
-  const concepts = conceptsForModule(slug);
-  const progress = useOverallProgress(concepts.map((c) => c.slug));
+function ModuleProgressItem({ slug, state, current }: { slug: string; state: LearningState; current: boolean }) {
+  const m = MODULE_BY_SLUG[slug];
+  const statuses = conceptsForModule(slug).map((c) => statusOf(state, c));
   return (
-    <Link to={`/learn/${slug}`} className="group flex h-full flex-col rounded-2xl border border-line bg-surface p-5 shadow-card transition hover:-translate-y-0.5 hover:border-primary/50">
-      <div className="flex items-start justify-between">
-        <span className="flex size-11 items-center justify-center rounded-xl bg-primary-soft text-primary">
-          <ModuleIcon name={m.icon} />
+    <li className="border-t border-line">
+      <Link to={`/learn/${slug}`} aria-current={current ? 'step' : undefined} className="group block py-3">
+        <span className="flex items-baseline justify-between gap-2">
+          <span className="font-semibold text-ink group-hover:text-primary">{m.title}</span>
+          <span className={`shrink-0 text-meta ${current ? 'font-semibold text-primary' : 'text-muted'}`}>{current ? 'You are here' : STATUS_LABEL[moduleStatus(statuses)]}</span>
         </span>
-        <ProgressRing value={progress.fraction} size={40} label={`${progress.done} of ${progress.total} concepts done`} />
-      </div>
-      <p className="mt-4 font-mono text-xs text-muted">Module {String(m.number).padStart(2, '0')}</p>
-      <h3 className="text-lg font-semibold text-ink group-hover:text-primary">{m.title}</h3>
-      <p className="mt-1 text-sm text-muted">{m.blurb}</p>
-      <ul className="mt-auto space-y-1 pt-4 text-xs text-muted">
-        {concepts.map((c) => (
-          <li key={c.slug} className="flex items-center gap-1.5">
-            <span className="size-1.5 rounded-full bg-accent" /> {c.title}
-          </li>
-        ))}
-      </ul>
-    </Link>
+        <LessonMeter statuses={statuses} className="mt-1.5" />
+        <span className="mt-1 block text-meta text-muted" aria-hidden>{meterSummary(statuses).text}</span>
+      </Link>
+    </li>
+  );
+}
+
+/* ---------- Shared ---------- */
+
+function Bookmarks({ bookmarks }: { bookmarks: Record<string, number> }) {
+  const list = Object.keys(bookmarks).map((slug) => CONCEPT_BY_SLUG[slug]).filter(Boolean);
+  return (
+    <section aria-labelledby="bookmarks-heading">
+      <h2 id="bookmarks-heading" className="text-heading text-ink">Bookmarks</h2>
+      {list.length === 0 ? (
+        <p className="mt-2 text-sm text-muted">Use the Bookmark button on any lesson to save it for revision.</p>
+      ) : (
+        <ul className="mt-3 flex flex-wrap gap-2">
+          {list.map((c) => (
+            <li key={c.slug}>
+              <Link to={lessonPath(c)} className="inline-flex min-h-9 items-center rounded-control border border-line px-3 text-sm font-medium text-ink hover:border-primary hover:text-primary">{c.title}</Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+function Practice() {
+  const items = [
+    { to: '/playground', icon: FlaskConical, title: 'Playground', text: `All ${SIMS.length} labs in one place, good for a quick revision session.` },
+    { to: '/build', icon: Wrench, title: 'Build a system', text: 'Combine caches, replicas and queues to survive a launch or a flash sale, on a budget.' },
+  ];
+  return (
+    <ul aria-label="Practice" className="grid gap-x-6 sm:grid-cols-2">
+      {items.map((x) => (
+        <li key={x.to} className="border-t border-line">
+          <Link to={x.to} className="group flex items-start gap-3 py-4">
+            <x.icon className="mt-0.5 size-6 shrink-0 text-primary" aria-hidden />
+            <span>
+              <span className="block font-semibold text-ink group-hover:text-primary">{x.title}</span>
+              <span className="block text-sm text-muted">{x.text}</span>
+            </span>
+          </Link>
+        </li>
+      ))}
+    </ul>
   );
 }

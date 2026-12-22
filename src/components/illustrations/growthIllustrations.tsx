@@ -29,7 +29,7 @@ export function TeaStallIllustration() {
           <Badge x={40} y={190} n={1} />
 
           <Person x={250} y={225} color="#6d28d9" scale={1.7} />
-          <text x="250" y="170" textAnchor="middle" fontSize="26" fontWeight="700" fill="var(--warn)">?</text>
+          <text x="250" y="170" textAnchor="middle" fontSize="26" fontWeight="700" fill="var(--warn-text)">?</text>
           <Caption x={250} y={295}>{t('Owner decides', 'Capacity plan')}</Caption>
           <Badge x={212} y={180} n={2} />
           <Arrow d="M285 205 Q 320 120 400 105" />

@@ -132,7 +132,7 @@ export function CacheSim({ onSolve }: SimProps) {
         <div className="flex items-center gap-2 text-sm">
           <span className="text-muted">Last request:</span>
           {last ? (
-            <span className={`rounded-md px-2 py-0.5 font-mono text-xs font-semibold ${last.hit ? 'bg-accent-soft text-accent-strong' : 'bg-danger/10 text-danger'}`}>
+            <span className={`rounded-md px-2 py-0.5 font-mono text-xs font-semibold ${last.hit ? 'bg-accent-soft text-accent-strong' : 'bg-danger/10 text-danger-text'}`}>
               {label(last.key)} · {last.hit ? 'HIT' : 'MISS → database'}
             </span>
           ) : (
@@ -152,7 +152,7 @@ export function CacheSim({ onSolve }: SimProps) {
                 {slot ? (
                   <>
                     <span className="font-mono font-semibold text-ink">{label(slot.key)}</span>
-                    <span className="text-[10px] text-muted">used {slot.freq}×</span>
+                    <span className="text-xs text-muted">used {slot.freq}×</span>
                   </>
                 ) : (
                   <span className="text-muted">empty</span>
@@ -166,8 +166,8 @@ export function CacheSim({ onSolve }: SimProps) {
           <span className="rounded-lg border border-line bg-surface px-3 py-2 text-ink">Application</span>
           <span className="text-primary">→</span>
           <span className={`rounded-lg border-2 px-3 py-2 ${last?.hit ? 'border-accent bg-accent-soft text-accent-strong' : 'border-line text-ink'}`}>Cache</span>
-          <span className={last && !last.hit ? 'text-danger' : 'text-line'}>→</span>
-          <span className={`rounded-lg border-2 px-3 py-2 ${last && !last.hit ? 'border-danger/60 bg-danger/10 text-danger' : 'border-line text-muted'}`}>Database</span>
+          <span className={last && !last.hit ? 'text-danger-text' : 'text-line'}>→</span>
+          <span className={`rounded-lg border-2 px-3 py-2 ${last && !last.hit ? 'border-danger/60 bg-danger/10 text-danger-text' : 'border-line text-muted'}`}>Database</span>
         </div>
         <Outcome>
           {!last
@@ -281,7 +281,7 @@ export function ConsistentHashingSim({ onSolve }: SimProps) {
               const c = NODE_COLORS[nodes.indexOf(p.node) % NODE_COLORS.length];
               return <circle key={i} cx={Math.cos(a) * 90} cy={Math.sin(a) * 90} r={vnodes > 10 ? 3 : 7} fill={c} />;
             })}
-          <text textAnchor="middle" y="4" className="fill-[var(--muted)] text-[11px]">
+          <text textAnchor="middle" y="4" className="fill-[var(--muted)] text-xs">
             {method === 'ring' ? 'hash ring' : 'no ring: hash % N'}
           </text>
         </svg>

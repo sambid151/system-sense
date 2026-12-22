@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import type { SimProps } from '../types';
 import { createRng } from '../lib/random';
-import { ActionButton, LogList, Outcome, Segmented, SimShell, Slider, Toggle, useChallenge, useTicker } from './kit';
+import { ActionButton, AxisLabels, LogList, Outcome, Segmented, SimShell, Slider, Toggle, useChallenge, useTicker } from './kit';
 
 /* ---------------------------------------------------------------- Failure detection */
 
@@ -57,22 +57,20 @@ export function FailureDetectionSim({ onSolve }: SimProps) {
       ]}
       hint="A good setting should hold on other network days too. Press the button a few times to check."
     >
-      <svg viewBox="0 0 600 90" className="w-full rounded-xl bg-surface-2" role="img" aria-label="Heartbeat timeline">
-        <rect x={x(CRASH_AT)} y={0} width={x(FD_DURATION) - x(CRASH_AT)} height={90} fill="var(--danger)" opacity={0.08} />
-        <text x={x(CRASH_AT) + 4} y={14} className="fill-[var(--danger)] text-[10px]">crashed</text>
-        {r.arrivals.map((a, i) => (
-          <line key={i} x1={x(a)} x2={x(a)} y1={30} y2={55} stroke="var(--accent)" strokeWidth={2} />
-        ))}
+      <div className="relative">
+        <svg viewBox="0 0 600 90" preserveAspectRatio="none" className="block h-24 w-full rounded-xl bg-surface-2" role="img" aria-label="Heartbeat timeline">
+          <rect x={x(CRASH_AT)} y={0} width={x(FD_DURATION) - x(CRASH_AT)} height={90} fill="var(--danger)" opacity={0.08} />
+          {r.arrivals.map((a, i) => (
+            <line key={i} x1={x(a)} x2={x(a)} y1={25} y2={55} stroke="var(--accent)" strokeWidth={2} vectorEffect="non-scaling-stroke" />
+          ))}
+          <line x1={x(r.detectedAt)} x2={x(r.detectedAt)} y1={10} y2={80} stroke="var(--primary)" strokeWidth={2} strokeDasharray="3 3" vectorEffect="non-scaling-stroke" />
+        </svg>
         {r.falseAlarms.map((f, i) => (
-          <text key={i} x={x(f)} y={75} textAnchor="middle" className="fill-[var(--danger)] text-[14px]">⚠</text>
+          <span key={i} aria-hidden className="absolute bottom-1 -translate-x-1/2 text-sm text-danger-text" style={{ left: `${(x(f) / 600) * 100}%` }}>⚠</span>
         ))}
-        <line x1={x(r.detectedAt)} x2={x(r.detectedAt)} y1={20} y2={70} stroke="var(--primary)" strokeWidth={2} strokeDasharray="3 3" />
-        <text x={Math.min(x(r.detectedAt) + 4, 540)} y={84} className="fill-[var(--primary)] text-[10px]">detected</text>
-        {[0, 10, 20, 30].map((t) => (
-          <text key={t} x={x(t)} y={88} textAnchor="middle" className="fill-[var(--muted)] text-[9px]">{t}s</text>
-        ))}
-      </svg>
-      <p className="mt-1 text-xs text-muted">Green ticks: heartbeats arriving. ⚠ marks a false alarm, where a healthy node was declared dead.</p>
+      </div>
+      <AxisLabels labels={[0, 10, 20, 30].map((t) => ({ at: x(t) / 600, text: `${t}s` }))} />
+      <p className="mt-1 text-xs text-muted">Green ticks: heartbeats arriving. Shaded: after the node crashed. Purple dashed line: when the crash was detected. ⚠ marks a false alarm, where a healthy node was declared dead.</p>
       <Outcome>
         {r.falseAlarms.length
           ? 'The timeout is shorter than some normal gaps, so a healthy node was declared dead.'
@@ -207,10 +205,10 @@ export function RaftSim({ onSolve }: SimProps) {
   const electedQuickly = Boolean(leader && s.crashedTerm !== null && leader.term - s.crashedTerm <= 2);
   const solved = useChallenge(electedQuickly, onSolve);
   const roleStyle: Record<RaftRole, string> = {
-    leader: 'border-accent bg-accent text-white',
+    leader: 'border-accent-fill bg-accent-fill text-on-primary',
     candidate: 'border-warn bg-warn/15 text-ink',
     follower: 'border-primary/40 bg-primary-soft text-ink',
-    down: 'border-danger/40 bg-danger/10 text-danger',
+    down: 'border-danger/40 bg-danger/10 text-danger-text',
   };
 
   return (
@@ -252,8 +250,8 @@ export function RaftSim({ onSolve }: SimProps) {
                 style={{ left: `${50 + Math.cos(a) * 38}%`, top: `${50 + Math.sin(a) * 38}%` }}
               >
                 <span>N{n.id + 1}</span>
-                <span className="text-[10px] font-medium">{n.role}</span>
-                <span className="text-[10px] opacity-75">t{n.term}</span>
+                <span className="text-xs font-medium">{n.role}</span>
+                <span className="text-xs">t{n.term}</span>
               </div>
             );
           })}

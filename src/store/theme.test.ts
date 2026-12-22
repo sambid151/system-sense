@@ -3,25 +3,30 @@ import indexHtml from '../../index.html?raw';
 import { resolveDark } from './theme';
 
 describe('resolveDark', () => {
-  it('follows the system setting when nothing is saved', () => {
-    expect(resolveDark(null, true)).toBe(true);
-    expect(resolveDark(null, false)).toBe(false);
+  it('is light when nothing is saved', () => {
+    expect(resolveDark(null)).toBe(false);
   });
 
-  it('lets a saved choice win over the system setting', () => {
-    expect(resolveDark('light', true)).toBe(false);
-    expect(resolveDark('dark', false)).toBe(true);
+  it('keeps a saved choice', () => {
+    expect(resolveDark('light')).toBe(false);
+    expect(resolveDark('dark')).toBe(true);
   });
 
-  it('ignores an unrecognised saved value', () => {
-    expect(resolveDark('sepia', true)).toBe(true);
-    expect(resolveDark('', false)).toBe(false);
+  it('falls back to light for an unrecognised saved value', () => {
+    expect(resolveDark('sepia')).toBe(false);
+    expect(resolveDark('')).toBe(false);
+    expect(resolveDark('Dark')).toBe(false);
   });
 });
 
 describe('index.html theme script', () => {
-  it('reads the same storage key and system query as the app', () => {
+  it('reads the same storage key as the app', () => {
     expect(indexHtml).toContain("localStorage.getItem('systemsense:theme')");
-    expect(indexHtml).toContain('(prefers-color-scheme: dark)');
+  });
+
+  it('adds the dark class only for a saved dark choice and ignores the system setting', () => {
+    expect(indexHtml).toContain("saved === 'dark'");
+    expect(indexHtml).not.toContain('prefers-color-scheme');
+    expect(indexHtml).not.toContain('matchMedia');
   });
 });

@@ -8,11 +8,10 @@
     <title>SystemSense · System design with analogies and simulations</title>
     <script>
       (function () {
-        // Keep in step with resolveDark in src/store/theme.ts: a saved choice wins, otherwise follow the system.
+        // Keep in step with resolveDark in src/store/theme.ts: dark only when the learner chose it, otherwise light.
         var saved = null;
         try { saved = localStorage.getItem('systemsense:theme'); } catch (e) {}
-        var dark = saved === 'dark' || (saved !== 'light' && window.matchMedia('(prefers-color-scheme: dark)').matches);
-        if (dark) document.documentElement.classList.add('dark');
+        if (saved === 'dark') document.documentElement.classList.add('dark');
       })();
     </script>
   </head>

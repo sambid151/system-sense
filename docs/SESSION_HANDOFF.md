@@ -1,12 +1,13 @@
 # Session handoff
 
-Last updated: 2026-12-22, after Phase 6E.1 (independent audit accepted; two findings fixed, one deferred).
+Last updated: 2026-12-22, after Phase 6F (final release regression on `ee75591`).
 
 ## Where things stand
 
 * Branch: `feature/ux-audit-optimization` (main branch: `main`). Nothing pushed or merged.
 * Commits: `c80bf69` (through 5A), `03ddaf2` (5B), `0bc5b9b` (5C), `26b3426` (6A), `db07a5b` (6A.1), `59c7b3f` (6B), `2b469d8` (6C), `9456947` (6D: menu, contrast, journal tests), `68e323d` (vitest upgrade), `84060ee` (faded diagram labels, handoff).
-* The Phase 6E.1 changes below are in the working tree, **not committed**: awaiting approval.
+* `ee75591` (Phase 6E.1: validated lab settings, untracked `tsconfig.tsbuildinfo`, handoff) is committed locally. Phase 6F
+  regression was run on it; its results are below. Nothing is pushed or merged.
 * `.serena/` is untracked on purpose: never stage it (add files by name, not `git add -A`). `tsconfig.tsbuildinfo` is now
   ignored and no longer tracked (6E.1); the local copy is kept and typecheck and build still rewrite it.
 * Feature freeze: Phase 6 is production readiness only. No new learning features or redesigns.
@@ -229,18 +230,99 @@ required for this release.
 * Not run, by instruction: the full unit suite, Playwright (any browser), Lighthouse. The new tests were not run
   against the old code to watch them fail; the old `{ ...DEFAULT_CONFIG, ...saved }` accepts every case they reject.
 
+## Phase 6F: final release regression (tested commit `ee75591`)
+
+Run on 2026-12-22 at `ee75591` (the Phase 6E.1 commit), branch `feature/ux-audit-optimization`, working tree clean apart
+from the untracked `.serena/`. Node 26.12.1. Playwright 1.66.1 with the already-installed Chromium, Firefox and WebKit.
+Nothing installed, upgraded or changed; no source, test or config edits. Suites ran one after another.
+
+| Step | Result | Duration |
+| --- | --- | --- |
+| `npm run typecheck` | passed | 21 s |
+| `npm test` | 21 files, **995 of 995** passed | 5.8 s |
+| `npm run build` | passed; entry chunk 502.28 kB (gzip 159.87), still over Vite's 500 kB warning | 53 s with catalog |
+| Playwright Chromium | **119 of 119** passed | 2.7 min |
+| Playwright Firefox, first run | 83 passed, **1 failed** (see below) | 5.8 min |
+| Playwright Firefox, second full run | **84 of 84** passed | 5.7 min |
+| Playwright WebKit | **84 of 84** passed | 3.8 min |
+| `npm audit` / `npm audit --omit=dev` | 0 vulnerabilities / 0 vulnerabilities | n/a |
+
+Discovery matched expectations exactly: 995 unit, 119 Chromium, 84 Firefox, 84 WebKit. No test was skipped or retried,
+and Playwright classified **none as flaky** (the config sets `retries: 0`, so it never gives a test a second attempt and
+cannot label one flaky). That is a different thing from the intermittent Firefox failures below, which were observed
+across repeated executions.
+
+### Firefox: intermittent failures (history kept as observed)
+
+Three Firefox failures were seen in total; all are in `learning.spec.ts`, Firefox only.
+
+1. **First full Firefox run:** `:10` ("finishing a quiz records the best score") failed on its first navigation with
+   `NS_ERROR_CONNECTION_REFUSED` to `localhost:4180`: the browser could not reach the preview server and no assertion
+   was reached. Message kept.
+2. **Repeat of the whole `learning.spec.ts` six times (36 runs):** two failed, `:10` and `:56` ("the last lesson and
+   section opened become the resume point"). **The messages were lost** (output was piped through `tail`), so their cause
+   is unknown. That repeat took 23 minutes for 36 short tests, far slower than normal, and `npm audit` was run during it.
+
+None reproduced afterwards: `:10` alone passed; 12 runs of `:10` and `:56` with one worker passed; a second full Firefox
+run passed 84 of 84. **The cause is not established.** A loaded machine is a plausible explanation (slow runs, a refused
+connection) but is not proven, and a product or Firefox-specific defect has not been ruled out. Nothing was changed to
+get a pass, and Firefox was not investigated further, by decision (see "Support strategy"). If either test fails
+again during production verification, investigate then.
+
+Two process slips, for the record: WebKit was started in the same command as the failing Firefox run rather than
+stopping at once (it only read the build, so it was unaffected), and the 36-run repeat was run with its output piped
+through `tail`.
+
+## Support strategy for v1.0.0: Chrome first
+
+Decision (owner, 2026-12-22): **Google Chrome is the primary supported browser**, on desktop and on Android. Chromium
+passed 119 of 119, and the unit, typecheck, build and audit results above are all green. Other browsers are secondary
+compatibility targets and **are not release gates** for v1.0.0.
+
+* Accepted, non-blocking risk: the intermittent Firefox failures above. Firefox and WebKit were green on their latest
+  full runs (84 of 84 each), but Firefox is not yet known to be reliable.
+* The Firefox and WebKit Playwright projects stay configured (`playwright.config.ts`, unchanged) for future
+  compatibility work. They were not rerun after the decision.
+* Architecture unchanged: static, frontend-only, progress in the browser's localStorage. No backend, no new dependencies.
+
+### Not covered by the automated runs
+
+* Production verification: the suites ran against a local `vite preview`, not a deployed host.
+* Real devices, including real Chrome on Android. Playwright's Chromium is not the user's installed Chrome.
+* WebKit here is Playwright's WebKit build on Windows. It is **not** real Safari on macOS or iOS.
+* Screen readers (NVDA, JAWS, VoiceOver, TalkBack), and text-only enlargement.
+* Lighthouse was not run in 6F (last measured in 6C).
+
 ## Readiness
 
-No known open defects and no known blockers. Open items: the untested list above, and the regression run on the final
-commit. F-2 is optional.
+**GO for the Chrome-first v1.0.0 release, subject to the production smoke test below.** Release candidate `ee75591`;
+this sign-off is the documentation commit that follows it (`git log`). Phase 6F is closed. No known open defects. Open
+items: the production smoke test, the outstanding manual accessibility checks, the accepted Firefox risk, and F-2 (optional).
+
+## Production smoke test (Chrome first)
+
+Run on the deployed site, in actual Google Chrome on **desktop** and on **Android**. Safari, Firefox and others are
+secondary and not gates.
+
+1. Fresh visit: the site loads, no blank page or console errors; a deep link such as `#/learn/scaling/load-balancing` opens.
+2. Read a lesson, take the quiz; the score shows on Progress and Home. Reload: it persists.
+3. Load-balancer lab: crash a server, meet the challenge; it shows as solved.
+4. Second tab: a change in one tab appears in the other without a reload.
+5. Export a backup, reset, import it back; everything returns.
+6. Ctrl+K search (desktop); theme switch survives a reload.
+7. Android: open the menu and reach the last link, expand a diagram, scroll a diagram sideways, rotate the phone.
+8. Keyboard-only pass through one lesson on desktop.
+
+## Outstanding manual accessibility checks
+
+Kept open; not covered by any automated run: a screen reader on Home and a lesson (NVDA or JAWS on Chrome desktop,
+TalkBack on Android Chrome; VoiceOver for Safari later), and text-only enlargement on a phone.
 
 ## Proposed next
 
-1. Review and approve the 6E.1 changes, then commit them (add the files by name; never `.serena/`).
-2. The comprehensive regression run, which the user starts (commands below).
-3. Manual screen-reader and real-device passes; deployment.
+1. Phase 7: release and deployment, with the owner's approval at each outward step (push, merge, release, deploy).
 
-Final regression commands, in this order, stopping at the first failure:
+Regression commands, in this order (the Phase 6F run followed exactly these, with Firefox and WebKit run separately):
 
 1. `npm run typecheck` (app and e2e types)
 2. `npm test` (vitest; read the count from its output)

@@ -13,7 +13,7 @@ import { onRadioGroupKeyDown, radioTabIndex } from '../lib/radioGroup';
 import { scrollToSection } from '../lib/scrollSpy';
 import { useProgress } from '../store/progress';
 import { EmptyState, Skeleton } from '../components/ui';
-import { useModuleContent } from '../data/content/load';
+import { loadModuleContent, useModuleContent } from '../data/content/load';
 import { NotFound } from './NotFound';
 
 const FILTERS = ['all', 'todo', 'solved'] as const;
@@ -90,7 +90,13 @@ export function LabPage() {
   const { simId = '' } = useParams();
   const sim = SIM_BY_ID[simId];
   const concept = conceptForSim(simId);
-  const { content } = useModuleContent(concept?.moduleSlug);
+  // The pictures sit in a panel that starts closed, so the module's lesson content is only fetched once it is opened
+  // (or pointed at). Opening a lab does not download the lesson text it does not show.
+  const [picturesWanted, setPicturesWanted] = useState(false);
+  const { content } = useModuleContent(picturesWanted ? concept?.moduleSlug : undefined);
+  const warmPictures = () => {
+    if (concept) void loadModuleContent(concept.moduleSlug).catch(() => undefined);
+  };
   const full = concept ? content?.[concept.slug] : undefined;
   const solved = useProgress((s) => Boolean(s.solved[simId]));
   usePageTitle(sim ? sim.title : 'Page not found');
@@ -140,8 +146,8 @@ export function LabPage() {
               </li>
             ))}
           </ul>
-          <details className="group mt-4">
-            <summary className="inline-flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-control border border-line bg-surface px-4 text-sm font-semibold text-ink hover:border-primary">
+          <details className="group mt-4" onToggle={(e) => e.currentTarget.open && setPicturesWanted(true)}>
+            <summary onPointerEnter={warmPictures} onFocus={warmPictures} className="inline-flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-control border border-line bg-surface px-4 text-sm font-semibold text-ink hover:border-primary">
               <ChevronDown className="size-4 transition-transform group-open:rotate-180" aria-hidden />
               <span className="group-open:hidden">Show pictures</span>
               <span className="hidden group-open:inline">Hide pictures</span>
@@ -154,7 +160,7 @@ export function LabPage() {
                   <SceneView scene={full.concept.conceptScene} label="System picture" />
                 </>
               ) : (
-                <Skeleton className="h-64" />
+                picturesWanted && <Skeleton className="h-64" />
               )}
             </div>
           </details>

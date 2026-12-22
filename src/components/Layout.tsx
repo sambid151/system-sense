@@ -2,8 +2,11 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { Menu, Moon, Search, Sun, X } from 'lucide-react';
 import { useTheme } from '../store/theme';
-import { SearchDialog } from './SearchDialog';
 import { StorageNotice } from './StorageNotice';
+
+/** The search dialog and its index (every lesson, lab and glossary term) load the first time search is wanted. */
+const loadSearch = () => import('./SearchDialog');
+type SearchDialogType = Awaited<ReturnType<typeof loadSearch>>['SearchDialog'];
 
 const NAV = [
   { to: '/', label: 'Home', end: true },
@@ -36,12 +39,20 @@ export function Logo() {
 export function Layout() {
   const { dark, toggle } = useTheme();
   const [searchOpen, setSearchOpen] = useState(false);
+  const [SearchView, setSearchView] = useState<SearchDialogType | null>(null);
   // Remembered when search is opened: making the page inert (below) can blur the opener before the dialog could read it.
   const searchOpener = useRef<HTMLElement | null>(null);
   const openSearch = useCallback(() => {
     searchOpener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    setSearchOpen(true);
+    // Open only once the dialog's code is here, so the page never goes inert with nothing in front of it.
+    loadSearch()
+      .then((m) => {
+        setSearchView(() => m.SearchDialog);
+        setSearchOpen(true);
+      })
+      .catch(() => undefined);
   }, []);
+  const warmSearch = useCallback(() => void loadSearch().catch(() => undefined), []);
   const [menuOpen, setMenuOpen] = useState(false);
   const location = useLocation();
   const [announcement, setAnnouncement] = useState('');
@@ -68,6 +79,8 @@ export function Layout() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      // Pressing the modifier is the first half of Ctrl+K: start fetching while the second key is on its way.
+      if (e.key === 'Control' || e.key === 'Meta') warmSearch();
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
         openSearch();
@@ -75,7 +88,7 @@ export function Layout() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [openSearch]);
+  }, [openSearch, warmSearch]);
 
   const linkClass = ({ isActive }: { isActive: boolean }) =>
     `inline-flex min-h-11 items-center whitespace-nowrap rounded-lg px-3 py-1.5 text-sm font-medium transition lg:min-h-0 ${isActive ? 'bg-primary-soft text-primary' : 'text-muted hover:text-ink'}`;
@@ -109,6 +122,8 @@ export function Layout() {
             <button
               type="button"
               onClick={openSearch}
+              onPointerEnter={warmSearch}
+              onFocus={warmSearch}
               aria-keyshortcuts="Control+K Meta+K"
               className="inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-xl border border-line bg-surface px-3 text-sm text-muted transition hover:border-primary sm:min-h-10"
             >
@@ -148,7 +163,7 @@ export function Layout() {
         </div>
       </footer>
       {/* While search is open the page behind it is inert: out of the tab order and the accessibility tree, and not clickable. */}
-      <SearchDialog open={searchOpen} onClose={() => setSearchOpen(false)} returnFocusRef={searchOpener} />
+      {SearchView && <SearchView open={searchOpen} onClose={() => setSearchOpen(false)} returnFocusRef={searchOpener} />}
       <p role="status" aria-live="polite" className="sr-only">
         {announcement}
       </p>

@@ -60,11 +60,3 @@ export function readBackup(): StoredBackup | null {
     return null;
   }
 }
-
-export function clearBackup(): void {
-  try {
-    slot()?.removeItem(BACKUP_SLOT);
-  } catch {
-    /* nothing to clear */
-  }
-}

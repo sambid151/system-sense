@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import { ArrowRight, BookOpen, FlaskConical, ListChecks, RotateCcw } from 'lucide-react';
 import { MODULE_BY_SLUG } from '../../data/modules';
-import { sectionLabel } from '../lesson/RichLessonBody';
+import { sectionLabel } from '../lesson/toc';
 import { lessonPath } from '../../lib/lessonPath';
 import type { ActivityKind, ContinueTarget, LessonRef, Recommendation, RecommendationKind } from '../../store/learning';
 import { Badge, Card } from '../ui';

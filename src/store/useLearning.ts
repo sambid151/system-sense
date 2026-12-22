@@ -1,5 +1,5 @@
 import { useShallow } from 'zustand/react/shallow';
-import { SCENARIOS } from '../lib/buildModel';
+import { SCENARIOS } from '../lib/buildScenarios';
 import { SIM_BY_ID } from '../sims/registry';
 import type { LabResolver, LearningState } from './learning';
 import { useProgress } from './progress';

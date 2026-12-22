@@ -25,21 +25,6 @@ export function useChallenge(met: boolean, onSolve: () => void) {
   return solved;
 }
 
-/** Counts how many consecutive ticks a condition has held. */
-export function useHeld(condition: boolean, tick: number) {
-  const [held, setHeld] = useState(0);
-  const last = useRef(tick);
-  useEffect(() => {
-    if (tick === last.current) return;
-    last.current = tick;
-    setHeld((h) => (condition ? h + 1 : 0));
-  }, [tick, condition]);
-  useEffect(() => {
-    if (tick === 0) setHeld(0);
-  }, [tick]);
-  return held;
-}
-
 export type Tone = 'good' | 'bad' | 'warn' | 'neutral';
 
 export interface MetricItem {

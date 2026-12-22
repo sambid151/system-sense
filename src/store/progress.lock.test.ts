@@ -158,8 +158,15 @@ describe('saving under a lock', () => {
     map.set(KEY, envelope(V2_FULL, 2));
     const a = await openTab();
     const b = await openTab();
+    // Each tab stamps its own changes, and two tabs acting in the same millisecond cannot be told apart (the later
+    // change then counts as earlier and goes into the safety copy, so nothing is lost). Pin the clock so this test
+    // does not depend on which millisecond each step lands in.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(1_700_000_000_000);
     a.state().markRead('before');
+    vi.setSystemTime(1_700_000_000_001);
     const reset = b.state().reset();
+    vi.setSystemTime(1_700_000_000_002);
     a.state().markRead('after');
     b.state().markRead('after-too');
     expect(await reset).toEqual({ ok: true });

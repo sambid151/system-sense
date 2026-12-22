@@ -39,6 +39,7 @@ under `test-results/` (`npx playwright show-trace <trace.zip>`); the HTML report
 | `progress-data` | Persistence, migration, export, import, safety copy |
 | `tabs` | Several tabs: turns, ordering, stalled, closed, reloaded and crashed tabs |
 | `safety` | No storage, refused writes, no Web Locks, records from a newer version |
+| `loading` | On-demand loading: lab and lesson content, search code, slow and failed page downloads, address-opened pages |
 | `a11y`, `responsive` | axe scans; sideways overflow at five widths |
 
 `support/` holds the fixtures (`seed`, a console-error guard that applies to every test, `saved`, `holdWriteLock`,
@@ -54,4 +55,6 @@ under `test-results/` (`npx playwright show-trace <trace.zip>`); the HTML report
   behind `holdWriteLock` press the button with `dispatchEvent('click')`.
 * Traces are recorded only for Chromium: recording one slows Firefox and WebKit enough to time out the multi-tab
   tests. Debug those with `--trace=on` on a single test.
+* To hold a download back until a state has been seen, `route` the file and await a promise you resolve afterwards; a
+  fixed delay makes the check depend on timing.
 * No retries are configured. A test that sometimes fails is a bug in the test or the app.

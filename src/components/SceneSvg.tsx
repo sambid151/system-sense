@@ -155,8 +155,8 @@ export function SceneSvg({ scene, label, activeStep, width }: { scene: Scene; la
         const left = node.x - w / 2;
         const top = node.y - h / 2;
         return (
-          <g key={node.id} opacity={activeNodes && !activeNodes.has(node.id) ? 0.3 : node.tone === 'muted' ? 0.75 : 1}>
-            <rect x={left} y={top} width={w} height={h} rx={16} fill={t.fill} stroke={t.stroke} strokeWidth={node.tone && node.tone !== 'muted' ? 2 : 1.5} strokeDasharray={node.tone === 'muted' ? '5 5' : undefined} />
+          <g key={node.id} opacity={activeNodes && !activeNodes.has(node.id) ? 0.3 : 1}>
+            <rect x={left} y={top} width={w} height={h} rx={16} fill={t.fill} stroke={t.stroke} strokeWidth={node.tone && node.tone !== 'muted' ? 2 : 1.5} strokeDasharray={node.tone === 'muted' ? '5 5' : undefined} opacity={node.tone === 'muted' ? 0.75 : undefined} />
             <NodeIcon icon={node.icon} x={node.x} y={top + 34} color={node.tone ? t.text : 'var(--primary)'} />
             <text x={node.x} y={top + 76} textAnchor="middle" fontSize={SCENE_TEXT.title} fontWeight={700} fill="var(--text)">
               {node.label}

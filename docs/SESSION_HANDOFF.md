@@ -5,8 +5,8 @@ Last updated: 2026-12-22, after Phase 6D (final compatibility, accessibility and
 ## Where things stand
 
 * Branch: `feature/ux-audit-optimization` (main branch: `main`). Nothing pushed or merged.
-* Commits: `c80bf69` (through 5A), `03ddaf2` (5B), `0bc5b9b` (5C), `26b3426` (6A), `db07a5b` (6A.1), `59c7b3f` (6B), `2b469d8` (6C).
-* Phase 6D is in the working tree, **not committed**. It needs approval before committing.
+* Commits: `c80bf69` (through 5A), `03ddaf2` (5B), `0bc5b9b` (5C), `26b3426` (6A), `db07a5b` (6A.1), `59c7b3f` (6B), `2b469d8` (6C), `9456947` (6D: menu, contrast, journal tests), `68e323d` (vitest upgrade).
+* One small change is in the working tree, **not committed**: muted diagram nodes (see "Faded labels" below), plus this file.
 * `.serena/` is untracked on purpose. `tsconfig.tsbuildinfo` is tracked but generated: typecheck and build rewrite it,
   so leave it out when staging.
 * Feature freeze: Phase 6 is production readiness only. No new learning features or redesigns.
@@ -116,7 +116,7 @@ Targeted checks only; no full regression, no Lighthouse, Chromium only. The user
   threshold. Causes: amber, red and green tone colours used for words (2.2, 3.8, 2.5 to 1 on white), white numbers on
   the lavender `--primary` badge in the dark theme (2.7), and white "CLOSED" on red (3.8). Words now use the text
   shades and badges use `--primary-fill` (`kit.tsx`, `SceneSvg.tsx`, six illustrations, `LoadBalancing.tsx`). 8
-  remain (see below). Tests: `a11y.spec.ts` "colours that carry words".
+  remained, now fixed (see "Faded labels"). Tests: `a11y.spec.ts` "colours that carry words".
 * **Headline gradient.** Light theme ended at 2.5:1 (large text needs 3:1); now ends at `#047857` (5.5:1) through the
   `--gradient-end` token. Dark theme is unchanged.
 
@@ -130,6 +130,14 @@ Targeted checks only; no full regression, no Lighthouse, Chromium only. The user
 * **200% zoom and reflow:** all 8 routes at 640x400 (200%) and 320x256 (400%): no sideways scrolling, no clipped text.
 * **Not a defect:** muted labels measured 3.2 and 4.4 to 1 are inside a group deliberately faded to 0.75 opacity (the
   walkthrough dims steps that are not active). Colour emoji are not affected by text colour.
+
+### Faded labels (fixed after 6D)
+
+The 8 remaining low-contrast labels were real content (node subtitles such as "handles failover" and "absent today"),
+not decoration. They were dimmed by a node's static *muted* style (opacity 0.75 on the whole node), which is separate
+from the active-step fade (0.3 / 0.12), left unchanged. The 0.75 now applies to the node's box only; the dashed border
+and tinted fill still mark it as muted. Re-measured: 0 of 956 diagram texts under threshold (emoji excluded), both
+themes. Diagram and contrast specs pass (11). Uncommitted.
 
 ### Dependency security (development only)
 
@@ -147,10 +155,12 @@ Exposure: the mocker issues need vitest's local server reachable by an attacker 
 interaction); `vitest run` here starts no server. The tinypool issues need a prototype-pollution foothold in the test
 process. Neither applies to the site or to a developer running `npm test` on this repository's own tests.
 
-**Remediation, trialled in a throwaway copy, not applied:** `vitest@^4.1.12` (one major up). Result: 0 vulnerabilities
-(all and production), all 984 unit tests pass, typecheck clean, `package.json` changes by one line. Vitest 4 no longer
-depends on tinypool. `@types/node` is only an optional peer and is not needed. `vitest@5.1.2` (what `npm audit fix
---force` would pick) also works but is a bigger jump (Node 22.12+). Needs approval as a major upgrade.
+**Remediation, applied in `68e323d`:** `vitest` pinned to exactly `4.1.12` (was `^3.2.0`, installed 3.2.7). Node 26.12.1
+and Vite 7.3.8 satisfy its requirements (`^20 || ^22 || >=24`; Vite `^6 || ^7 || ^8`). The lockfile gained `obug` and
+`@standard-schema/spec` and lost `tinypool`, `tinyspy`, `check-error`, `deep-eql`, `loupe`, `pathval` and `strip-literal`.
+`npm audit` and `npm audit --omit=dev` both report 0. The config (`vitest/config` types, node environment) needed no
+change. Checked: typecheck, `npm run catalog` (vite-node), and 5 test files / 110 tests. The full suite (984) passed in
+the earlier isolated trial and was not repeated. Vitest 5 was not used.
 
 ## Untested
 
@@ -161,10 +171,16 @@ depends on tinypool. `@types/node` is only an optional peer and is not needed. `
   CSS-only emulation made the display headings overflow at 390 px, which real zoom does not.
 * Walkthrough scenes with a dimmed step (0.75 opacity): muted labels 3.2 to 4.4 to 1 while dimmed.
 * Gradient and pattern backdrops in diagrams are not resolved by the contrast probe.
+* The full unit suite and all browser suites on the final committed state: not run, by request, pending the user's
+  regression phase.
+
+## Readiness for the final independent audit
+
+Ready to audit once the faded-node change is committed. No known open defects. Open items are the untested list above.
 
 ## Proposed next
 
-1. Commit 6D (and, if wanted, apply the `vitest@^4.1.12` upgrade as its own commit).
+1. Commit the faded-node change and this file.
 2. The comprehensive regression run, which the user starts.
 3. Manual screen-reader and real-device passes; deployment.
 

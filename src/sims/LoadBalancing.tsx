@@ -5,7 +5,7 @@ import { createRng } from '../lib/random';
 import { useElementWidth } from '../lib/useElementWidth';
 import { ActionButton, Segmented, SimShell, Slider, Toggle, useChallenge, useTicker } from './kit';
 import {
-  DEFAULT_CONFIG, QUEUE_LIMIT, avgLatency, challengeMet, createLbState, distribution, explainOutcome, lbTick, toggleServer, totalCapacity,
+  DEFAULT_CONFIG, QUEUE_LIMIT, parseConfig, avgLatency, challengeMet, createLbState, distribution, explainOutcome, lbTick, toggleServer, totalCapacity,
   type LbAlgorithm, type LbConfig, type Routed,
 } from './lbModel';
 
@@ -21,8 +21,7 @@ const WIDE = 440;
 
 function loadPrefs(): LbConfig {
   try {
-    const saved = JSON.parse(localStorage.getItem(PREFS) ?? '{}');
-    return { ...DEFAULT_CONFIG, ...saved };
+    return parseConfig(localStorage.getItem(PREFS));
   } catch {
     return DEFAULT_CONFIG;
   }

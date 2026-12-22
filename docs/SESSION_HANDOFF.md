@@ -1,14 +1,14 @@
 # Session handoff
 
-Last updated: 2026-12-22, after Phase 6D (final compatibility, accessibility and security checks).
+Last updated: 2026-12-22, after Phase 6E.1 (independent audit accepted; two findings fixed, one deferred).
 
 ## Where things stand
 
 * Branch: `feature/ux-audit-optimization` (main branch: `main`). Nothing pushed or merged.
-* Commits: `c80bf69` (through 5A), `03ddaf2` (5B), `0bc5b9b` (5C), `26b3426` (6A), `db07a5b` (6A.1), `59c7b3f` (6B), `2b469d8` (6C), `9456947` (6D: menu, contrast, journal tests), `68e323d` (vitest upgrade).
-* One small change is in the working tree, **not committed**: muted diagram nodes (see "Faded labels" below), plus this file.
-* `.serena/` is untracked on purpose. `tsconfig.tsbuildinfo` is tracked but generated: typecheck and build rewrite it,
-  so leave it out when staging.
+* Commits: `c80bf69` (through 5A), `03ddaf2` (5B), `0bc5b9b` (5C), `26b3426` (6A), `db07a5b` (6A.1), `59c7b3f` (6B), `2b469d8` (6C), `9456947` (6D: menu, contrast, journal tests), `68e323d` (vitest upgrade), `84060ee` (faded diagram labels, handoff).
+* The Phase 6E.1 changes below are in the working tree, **not committed**: awaiting approval.
+* `.serena/` is untracked on purpose: never stage it (add files by name, not `git add -A`). `tsconfig.tsbuildinfo` is now
+  ignored and no longer tracked (6E.1); the local copy is kept and typecheck and build still rewrite it.
 * Feature freeze: Phase 6 is production readiness only. No new learning features or redesigns.
 
 ## Completed phases
@@ -137,7 +137,7 @@ The 8 remaining low-contrast labels were real content (node subtitles such as "h
 not decoration. They were dimmed by a node's static *muted* style (opacity 0.75 on the whole node), which is separate
 from the active-step fade (0.3 / 0.12), left unchanged. The 0.75 now applies to the node's box only; the dashed border
 and tinted fill still mark it as muted. Re-measured: 0 of 956 diagram texts under threshold (emoji excluded), both
-themes. Diagram and contrast specs pass (11). Uncommitted.
+themes. Diagram and contrast specs pass (11). Committed in `84060ee`.
 
 ### Dependency security (development only)
 
@@ -174,14 +174,86 @@ the earlier isolated trial and was not repeated. Vitest 5 was not used.
 * The full unit suite and all browser suites on the final committed state: not run, by request, pending the user's
   regression phase.
 
-## Readiness for the final independent audit
+## Phase 6E: independent release audit (read-only, on `84060ee`)
 
-Ready to audit once the faded-node change is committed. No known open defects. Open items are the untested list above.
+Outcome: **CONDITIONAL GO**. No release blockers. The condition is a passing regression run on the final commit, since
+the published pass counts predate `9456947`, `68e323d` and `84060ee`. Every handoff claim that was checked against source
+held (bundle 502,275 B, `npm audit` 0, muted-node dimming on the box only, menu scrolls under the header, journal replay
+idempotent). Source, security, data-integrity, concurrency and deployment review found nothing else.
+
+| Finding | Severity | Outcome |
+| --- | --- | --- |
+| F-1 Load balancer lab saved settings were read without validation | Low to medium | Fixed in 6E.1 |
+| F-2 No application-level error boundary (only simulations have one) | Low (a risk, no fault seen) | **Deferred** |
+| F-3 Generated `tsconfig.tsbuildinfo` tracked | Trivial | Fixed in 6E.1 |
+
+## Phase 6E.1: final release preparation
+
+### F-1: saved lab settings (`src/sims/lbModel.ts`, `src/sims/LoadBalancing.tsx`)
+
+`loadPrefs` spread whatever JSON was stored under `systemsense:prefs:load-balancing` into the config. The sliders limit
+`servers` to 2 to 6, but a stored `servers` of 1e9 sized an array (heap exhaustion in a probe, which would freeze a tab and
+which the lab's error boundary cannot catch). `rate` was also unchecked: it sets how many requests `lbTick` loops over.
+Now `parseConfig(text)` checks every field and falls back to its default one field at a time, so one bad value never
+discards the others:
+
+* `servers` 2 to 6, `rate` 5 to 80, `capacity` 5 to 25: whole numbers only, matching the slider ranges (step 1).
+* `algorithm`: one of the four known names. `slowServer`, `healthChecks`: booleans.
+* Not JSON, not an object, an array or `null`: all defaults. Valid saved settings are kept exactly.
+
+Not reachable from the interface: it needed hand-edited storage. Progress data uses a separate key and its own validation
+and was never affected.
+
+### F-3: repository hygiene
+
+`tsconfig.tsbuildinfo` removed from the index (`git rm --cached`; the file is still on disk) and `*.tsbuildinfo` added to
+`.gitignore`. `.serena/` was left alone, untracked and unstaged.
+
+### F-2: deferred (optional post-release hardening)
+
+A render error outside a simulation unmounts the whole app to a blank page. The likely trigger, a failed dynamic import
+after a redeploy, is already handled (`data/content/load.ts`, and every `lazy()` is inside a `Suspense`). If wanted: wrap
+`<App />` in `main.tsx` with one boundary offering a reload. A starting point exists in
+`c:\tmp\systemsense-baseline\phase6c\RouteBoundary.tsx` (written for the reverted route splitting, so adapt it). Not
+required for this release.
+
+### Targeted checks run (and nothing else)
+
+* `npx vitest run src/sims/lbConfig.test.ts src/sims/challenges.test.ts`: 2 files, 64 tests passed (11 new in
+  `lbConfig.test.ts`: valid settings kept, malformed or empty JSON, non-objects, missing fields, wrong types, unknown
+  algorithm, servers out of range including negative and fractional, extremely large values for all three numbers, and
+  numbers JSON cannot hold). The large-value test never allocates a large array: it checks the parsed value and the
+  size of the state built from it (at most 6 servers). `challenges.test.ts` was included because it drives the same
+  model file (53 tests).
+* `npx tsc -b`: no errors.
+* Not run, by instruction: the full unit suite, Playwright (any browser), Lighthouse. The new tests were not run
+  against the old code to watch them fail; the old `{ ...DEFAULT_CONFIG, ...saved }` accepts every case they reject.
+
+## Readiness
+
+No known open defects and no known blockers. Open items: the untested list above, and the regression run on the final
+commit. F-2 is optional.
 
 ## Proposed next
 
-1. Commit the faded-node change and this file.
-2. The comprehensive regression run, which the user starts.
+1. Review and approve the 6E.1 changes, then commit them (add the files by name; never `.serena/`).
+2. The comprehensive regression run, which the user starts (commands below).
 3. Manual screen-reader and real-device passes; deployment.
+
+Final regression commands, in this order, stopping at the first failure:
+
+1. `npm run typecheck` (app and e2e types)
+2. `npm test` (vitest; read the count from its output)
+3. `npm run build` (check the entry chunk stays near 502 kB)
+4. `npx playwright test --project=chromium`
+5. `npx playwright test --project=firefox --project=webkit`
+
+Steps 4 and 5 are `test:e2e:chromium` and `test:e2e:cross-browser`; each builds first through the config's `webServer`.
+Lighthouse is optional.
+
+Test discovery on 2026-12-22, listing only (nothing was run): vitest 21 files, 995 tests (`npx vitest list`); Playwright
+119 in Chromium, 84 each in Firefox and WebKit (`npx playwright test --list --project=<name>`). These differ from the
+108 and 146 recorded in Phase 6B because 6D added tests and some are Chromium-only. Judge the run by "no failures and
+the count matches discovery", not by the older figures.
 
 Suggested model: Claude Sonnet 5.5 at High effort.
